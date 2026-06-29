@@ -1,0 +1,8 @@
+# C++ / CMake
+build*/
+*.o
+*.a
+
+# Node / TS
+node_modules/
+dist/
