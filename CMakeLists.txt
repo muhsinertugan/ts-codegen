@@ -18,6 +18,9 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+# Export compile_commands.json so editors/IntelliSense use the exact C++17 flags.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # Helpful default if the user does not pass one.
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE "Debug" CACHE STRING "Build type" FORCE)
@@ -35,6 +38,25 @@ add_library(foundation INTERFACE)
 target_include_directories(foundation INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
 target_compile_features(foundation INTERFACE cxx_std_17)
+
+# --- Code generator (Phase 3): TypeScript models -> C++17 headers -----------
+# Regex-based parser + type-mapping emitter, built as a small static library so
+# both the CLI and the tests can link it. Named codegen_lib because CMake
+# reserves the bare target name "codegen" (policy CMP0171).
+add_library(codegen_lib STATIC
+  cpp/src/generator/parser.cpp
+  cpp/src/generator/emitter.cpp)
+target_include_directories(codegen_lib PUBLIC
+  "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
+target_compile_features(codegen_lib PUBLIC cxx_std_17)
+# Absolute repo root so the CLI and tests can locate ts/src/models and the
+# canonical cpp/include/models headers regardless of the working directory.
+target_compile_definitions(codegen_lib PUBLIC
+  CODEGEN_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+
+add_executable(codegen_cli cpp/src/main.cpp)
+target_link_libraries(codegen_cli PRIVATE codegen_lib)
+set_target_properties(codegen_cli PROPERTIES OUTPUT_NAME codegen)
 
 # --- Tests ------------------------------------------------------------------
 enable_testing()
