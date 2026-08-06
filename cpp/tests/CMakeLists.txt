@@ -12,9 +12,10 @@ set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
 add_executable(foundation_tests
-  test_models.cpp)
+  test_models.cpp
+  test_generator.cpp)
 
-target_link_libraries(foundation_tests PRIVATE foundation GTest::gtest_main)
+target_link_libraries(foundation_tests PRIVATE foundation codegen_lib GTest::gtest_main)
 target_compile_features(foundation_tests PRIVATE cxx_std_17)
 
 include(GoogleTest)
