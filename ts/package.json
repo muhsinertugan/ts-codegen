@@ -2,7 +2,7 @@
   "name": "typed-native-models",
   "version": "0.1.0",
   "private": true,
-  "description": "Phase 2 - TypeScript model extraction (the contract) for TS -> C++17 generation",
+  "description": "TypeScript model contract (gold-standard source) consumed by the C++ generator",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "jest"

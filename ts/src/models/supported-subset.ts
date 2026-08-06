@@ -15,11 +15,13 @@
 //   boolean                          ->  bool
 //   field?: T   (optional)           ->  std::optional<T>
 //   T[] / Array<T>                   ->  std::vector<T>
+//   Record<K, V>                     ->  std::unordered_map<K, V> / std::map
 //   <interface ref>                  ->  nested struct (by value)
 //   <enum ref>                       ->  enum class value
 //
-// Explicitly NOT supported in the MVP: unions, intersections, generics,
-// tuples, index signatures, functions/methods, Date, Map/Set, any, unknown.
+// Explicitly NOT supported in the MVP: unions, intersections, generics
+// (except Record<K, V>), tuples, index signatures, functions/methods, Date,
+// Map/Set, any, unknown.
 // ===========================================================================
 
 /** Primitive TS types the parser is allowed to see. */
@@ -60,9 +62,9 @@ export const PRIMITIVE_TO_CPP: Record<SupportedPrimitive, string> = {
 export const REJECTED_CONSTRUCTS: Record<string, string> = {
   union: "ambiguous storage; pick a single type",
   intersection: "flatten into one interface instead",
-  generic: "no template synthesis in the MVP",
+  generic: "no template synthesis except Record<K, V>",
   tuple: "use a named nested struct",
-  indexSignature: "use std::map only after MVP; rejected for now",
+  indexSignature: "use Record<K, V> instead",
   function: "data models only — no methods",
   any: "type erasure breaks the C++ contract",
   unknown: "type erasure breaks the C++ contract",
