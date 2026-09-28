@@ -8,7 +8,7 @@
 #include <cstddef>
 #include <unordered_map>
 
-namespace codegen
+namespace codegen_cli
 {
     namespace
     {
@@ -174,4 +174,4 @@ namespace codegen
                body + "\n\n} // namespace models\n";
     }
 
-} // namespace codegen
+} // namespace codegen_cli

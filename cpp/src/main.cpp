@@ -1,8 +1,8 @@
 // ===========================================================================
 // Phase 3 — generator CLI. Parses TS model files and writes C++ headers.
 //
-//   ./codegen                          # regenerate the 3 gold models
-//   ./codegen --out DIR a.ts b.ts      # custom inputs / output directory
+//   ./codegen_cli                          # regenerate the 3 gold models
+//   ./codegen_cli --out DIR a.ts b.ts      # custom inputs / output directory
 //
 // Output defaults to cpp/generated/ so the hand-written cpp/include/models/
 // stays as the gold-standard oracle the tests diff against.
@@ -81,7 +81,7 @@ int main(int argc, char **argv)
             std::cerr << "skip " << input << " (empty or unreadable)\n";
             continue;
         }
-        const std::vector<codegen::ModelSchema> schemas = codegen::parseModels(source);
+        const std::vector<codegen_cli::ModelSchema> schemas = codegen_cli::parseModels(source);
         if (schemas.empty())
         {
             std::cerr << "skip " << input << " (no supported models)\n";
@@ -91,7 +91,7 @@ int main(int argc, char **argv)
         const std::string relStr = ec ? input.string() : rel.string();
         const fs::path outPath = outDir / headerName(input);
         std::ofstream(outPath, std::ios::binary)
-            << codegen::generateHeader(schemas, relStr);
+            << codegen_cli::generateHeader(schemas, relStr);
         std::cout << "generated " << fs::relative(outPath, repoRoot).string()
                   << " from " << relStr << " (" << schemas.size() << " types)\n";
     }

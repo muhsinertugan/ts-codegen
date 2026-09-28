@@ -9,11 +9,11 @@
 
 #include "generator/schema.hpp"
 
-namespace codegen
+namespace codegen_cli
 {
 
     // Parse every supported model from a self-contained TypeScript source.
     // Enum-vs-model classification is resolved against enums in the same source.
     std::vector<ModelSchema> parseModels(const std::string &source);
 
-} // namespace codegen
+} // namespace codegen_cli

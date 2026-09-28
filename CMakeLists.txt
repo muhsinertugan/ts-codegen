@@ -56,7 +56,7 @@ target_compile_definitions(codegen_lib PUBLIC
 
 add_executable(codegen_cli cpp/src/main.cpp)
 target_link_libraries(codegen_cli PRIVATE codegen_lib)
-set_target_properties(codegen_cli PROPERTIES OUTPUT_NAME codegen)
+set_target_properties(codegen_cli PROPERTIES OUTPUT_NAME codegen_cli)
 
 # --- Tests ------------------------------------------------------------------
 enable_testing()

@@ -10,7 +10,7 @@
 #include <regex>
 #include <unordered_set>
 
-namespace codegen
+namespace codegen_cli
 {
     namespace
     {
@@ -107,7 +107,8 @@ namespace codegen
                 std::regex(R"((?:export\s+)?type\s+([A-Za-z_]\w*)\s*=\s*\{([^}]*)\})"),
                 CppKind::Struct, decls);
             std::sort(decls.begin(), decls.end(),
-                      [](const RawDecl &a, const RawDecl &b) { return a.index < b.index; });
+                      [](const RawDecl &a, const RawDecl &b)
+                      { return a.index < b.index; });
             return decls;
         }
 
@@ -230,4 +231,4 @@ namespace codegen
         return schemas;
     }
 
-} // namespace codegen
+} // namespace codegen_cli

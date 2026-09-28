@@ -17,7 +17,7 @@
 #include "generator/parser.hpp"
 
 namespace fs = std::filesystem;
-using namespace codegen;
+using namespace codegen_cli;
 
 #ifndef CODEGEN_REPO_ROOT
 #define CODEGEN_REPO_ROOT "."

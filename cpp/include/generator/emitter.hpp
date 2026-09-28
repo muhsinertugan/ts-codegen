@@ -9,7 +9,7 @@
 
 #include "generator/schema.hpp"
 
-namespace codegen
+namespace codegen_cli
 {
 
     // Full C++ type for a field, applying optional/array containers.
@@ -21,4 +21,4 @@ namespace codegen
     std::string generateHeader(const std::vector<ModelSchema> &schemas,
                                const std::string &source = "TypeScript models");
 
-} // namespace codegen
+} // namespace codegen_cli

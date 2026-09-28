@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace codegen
+namespace codegen_cli
 {
 
     // How a single field is stored once extracted from TypeScript.
@@ -44,4 +44,4 @@ namespace codegen
         std::vector<FieldSchema> fields; // for enums: fields are the members
     };
 
-} // namespace codegen
+} // namespace codegen_cli
