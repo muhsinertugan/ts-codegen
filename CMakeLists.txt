@@ -39,6 +39,19 @@ target_include_directories(foundation INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
 target_compile_features(foundation INTERFACE cxx_std_17)
 
+# --- JSON library (Phase 4): nlohmann::json does the parsing/serialization --
+# Header-only; fetched at configure time like googletest, so the project
+# still builds in isolation. Every model header uses it via #include
+# <nlohmann/json.hpp>, so it hangs off `foundation` itself.
+include(FetchContent)
+FetchContent_Declare(
+  nlohmann_json
+  GIT_REPOSITORY https://github.com/nlohmann/json.git
+  GIT_TAG v3.11.3
+)
+FetchContent_MakeAvailable(nlohmann_json)
+target_link_libraries(foundation INTERFACE nlohmann_json::nlohmann_json)
+
 # --- Code generator (Phase 3): TypeScript models -> C++17 headers -----------
 # Regex-based parser + type-mapping emitter, built as a small static library so
 # both the CLI and the tests can link it. Named codegen_lib because CMake

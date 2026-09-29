@@ -113,10 +113,13 @@ namespace codegen_cli
         }
 
         // Enum members become fields (name === member), mirroring the schema.
+        // `wireValue` captures the TS string-enum literal (`Free = "free"`) so
+        // Phase 4's generated to_json/from_json use the same wire value the TS
+        // side does; a bare/numeric member falls back to using its own name.
         std::vector<FieldSchema> parseEnumMembers(const std::string &body)
         {
             std::vector<FieldSchema> members;
-            const std::regex nameRe(R"(^([A-Za-z_]\w*))");
+            const std::regex memberRe(R"re(^([A-Za-z_]\w*)\s*(?:=\s*"([^"]*)")?)re");
             for (const std::string &part : split(body, ','))
             {
                 const std::string token = trim(part);
@@ -124,9 +127,19 @@ namespace codegen_cli
                     continue;
                 std::smatch m;
                 std::string name = token;
-                if (std::regex_search(token, m, nameRe))
+                std::string wireValue;
+                if (std::regex_search(token, m, memberRe))
+                {
                     name = m[1].str();
-                members.push_back({name, name, FieldCategory::Enum, false, false});
+                    wireValue = m[2].matched ? m[2].str() : name;
+                }
+                else
+                {
+                    wireValue = name;
+                }
+                FieldSchema field{name, name, FieldCategory::Enum, false, false};
+                field.wireValue = wireValue;
+                members.push_back(std::move(field));
             }
             return members;
         }

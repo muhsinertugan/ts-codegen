@@ -35,6 +35,13 @@ namespace codegen_cli
         bool optional = false; // x?: T  -> std::optional<T>
         bool isArray = false;  // T[]    -> std::vector<T>
         std::string keyType{}; // Record<K, V>: the K type (empty otherwise)
+
+        // Only meaningful when this FieldSchema is an *enum member* (i.e. one of
+        // an enum ModelSchema's `fields`): the member's original TS string-enum
+        // literal (`Free = "free"` -> "free"), used as the JSON wire value so
+        // serialization matches what the TS side actually sends. Falls back to
+        // the member name when the source enum has no explicit string value.
+        std::string wireValue{};
     };
 
     struct ModelSchema

@@ -229,6 +229,7 @@ TEST(Generator, ReproducesCanonicalHeaders)
         {"user-profile.ts", "user_profile.hpp"},
         {"api-response.ts", "api_response.hpp"},
         {"app-config.ts", "app_config.hpp"},
+        {"catalog.ts", "catalog.hpp"},
     };
 
     for (const Case &c : cases)
