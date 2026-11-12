@@ -21,17 +21,50 @@ import com.facebook.react.bridge.Callback
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReadableArray
 import com.facebook.react.bridge.ReadableMap
+import com.facebook.react.bridge.ReadableType
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** The React Native side of the generated adapters. */
 object TsCodegenRN {
     const val TAG = "TsCodegen"
 
-    /** ReadableMap / ReadableArray -> the plain values the generated models read. */
+    /**
+     * ReadableMap / ReadableArray -> the Map / List the generated models read.
+     * A read-only view, not a copy: each value is read from React Native when
+     * the model asks for it, as hand-written ReadableMap code would.
+     */
     fun plain(value: Any?): Any? = when (value) {
-        is ReadableMap -> value.toHashMap()
-        is ReadableArray -> value.toArrayList()
+        is ReadableMap -> RnMap(value)
+        is ReadableArray -> RnList(value)
         else -> value
+    }
+
+    private fun read(type: ReadableType, map: ReadableMap?, array: ReadableArray?, key: String, index: Int): Any? = when (type) {
+        ReadableType.Null -> null
+        ReadableType.Boolean -> if (map != null) map.getBoolean(key) else array!!.getBoolean(index)
+        ReadableType.Number -> if (map != null) map.getDouble(key) else array!!.getDouble(index)
+        ReadableType.String -> if (map != null) map.getString(key) else array!!.getString(index)
+        ReadableType.Map -> (if (map != null) map.getMap(key) else array!!.getMap(index))?.let(::RnMap)
+        ReadableType.Array -> (if (map != null) map.getArray(key) else array!!.getArray(index))?.let(::RnList)
+    }
+
+    private class RnMap(private val map: ReadableMap) : AbstractMap<String, Any?>() {
+        override fun containsKey(key: String): Boolean = map.hasKey(key)
+        override fun get(key: String): Any? = if (map.hasKey(key)) read(map.getType(key), map, null, key, 0) else null
+        override val entries: Set<Map.Entry<String, Any?>> by lazy {
+            val out = LinkedHashMap<String, Any?>()
+            val keys = map.keySetIterator()
+            while (keys.hasNextKey()) {
+                val key = keys.nextKey()
+                out[key] = get(key)
+            }
+            out.entries
+        }
+    }
+
+    private class RnList(private val array: ReadableArray) : AbstractList<Any?>() {
+        override val size: Int get() = array.size()
+        override fun get(index: Int): Any? = read(array.getType(index), null, array, "", index)
     }
 
     /** Plain values -> what React Native sends to JS (WritableMap / WritableArray). */
@@ -97,20 +130,41 @@ object TsCodegen {
     fun obj(value: Any?, path: String): Map<String, Any?> =
         value as? Map<String, Any?> ?: throw TsCodegenException(path, "expected an object, got ${describe(value)}")
 
-    fun string(value: Any?, path: String): String =
-        value as? String ?: throw TsCodegenException(path, "expected a string, got ${describe(value)}")
+    // Leaf readers. Each also comes as (parent, key) and (parent, index): the
+    // generated code passes the path in parts so that it's only built when a
+    // value is wrong, not for every field read.
+    fun string(value: Any?, path: String): String = value as? String ?: throw expected("a string", value, path)
+    fun string(value: Any?, parent: String, key: String): String = value as? String ?: throw expected("a string", value, at(parent, key))
+    fun string(value: Any?, parent: String, index: Int): String = value as? String ?: throw expected("a string", value, at(parent, index))
 
-    fun number(value: Any?, path: String): Double =
-        (value as? Number)?.toDouble() ?: throw TsCodegenException(path, "expected a number, got ${describe(value)}")
+    fun number(value: Any?, path: String): Double = (value as? Number)?.toDouble() ?: throw expected("a number", value, path)
+    fun number(value: Any?, parent: String, key: String): Double =
+        (value as? Number)?.toDouble() ?: throw expected("a number", value, at(parent, key))
+    fun number(value: Any?, parent: String, index: Int): Double =
+        (value as? Number)?.toDouble() ?: throw expected("a number", value, at(parent, index))
 
-    fun boolean(value: Any?, path: String): Boolean =
-        value as? Boolean ?: throw TsCodegenException(path, "expected a boolean, got ${describe(value)}")
+    fun boolean(value: Any?, path: String): Boolean = value as? Boolean ?: throw expected("a boolean", value, path)
+    fun boolean(value: Any?, parent: String, key: String): Boolean = value as? Boolean ?: throw expected("a boolean", value, at(parent, key))
+    fun boolean(value: Any?, parent: String, index: Int): Boolean = value as? Boolean ?: throw expected("a boolean", value, at(parent, index))
 
     fun stringOrNumber(value: Any?, path: String): Any = when (value) {
         is String -> value
         is Number -> value.toDouble()
-        else -> throw TsCodegenException(path, "expected a string or a number, got ${describe(value)}")
+        else -> throw expected("a string or a number", value, path)
     }
+    fun stringOrNumber(value: Any?, parent: String, key: String): Any =
+        if (value is String || value is Number) stringOrNumber(value, parent) else throw expected("a string or a number", value, at(parent, key))
+    fun stringOrNumber(value: Any?, parent: String, index: Int): Any =
+        if (value is String || value is Number) stringOrNumber(value, parent) else throw expected("a string or a number", value, at(parent, index))
+
+    /** An `unknown` value as plain Map / List / String / Double / Boolean / null (copying any view). */
+    fun json(value: Any?): Any? = when (value) {
+        is Map<*, *> -> value.entries.associate { (k, v) -> k.toString() to json(v) }
+        is List<*> -> value.map(::json)
+        else -> value
+    }
+
+    fun expected(what: String, value: Any?, path: String) = TsCodegenException(path, "expected $what, got ${describe(value)}")
 
     /** A required key must be present (its value may still be null for `T | null`). */
     fun required(map: Map<String, Any?>, key: String, path: String): Any? =
@@ -119,9 +173,12 @@ object TsCodegen {
     /** Absent and null both mean "no value". */
     inline fun <T> optional(value: Any?, decode: (Any) -> T): T? = if (value == null) null else decode(value)
 
-    inline fun <T> list(value: Any?, path: String, decode: (Any?, String) -> T): List<T> {
+    /** `decode` gets each element with the array's path and its index. */
+    inline fun <T> list(value: Any?, path: String, decode: (Any?, String, Int) -> T): List<T> {
         val list = value as? List<*> ?: throw TsCodegenException(path, "expected an array, got ${describe(value)}")
-        return list.mapIndexed { i, e -> decode(e, at(path, i)) }
+        val out = ArrayList<T>(list.size)
+        for (i in list.indices) out.add(decode(list[i], path, i))
+        return out
     }
 
     fun tuple(value: Any?, path: String, size: Int): List<Any?> {
@@ -130,16 +187,17 @@ object TsCodegen {
         return list
     }
 
-    inline fun <T> tuple(value: Any?, path: String, size: Int, build: (List<Any?>) -> T): T = build(tuple(value, path, size))
+    inline fun <T> tuple(value: Any?, path: String, size: Int, build: (List<Any?>, String) -> T): T = build(tuple(value, path, size), path)
 
-    inline fun <V> stringMap(value: Any?, path: String, decode: (Any?, String) -> V): Map<String, V> =
-        obj(value, path).entries.associate { (k, e) -> k to decode(e, at(path, k)) }
+    /** `decode` gets each value with the object's path and its key. */
+    inline fun <V> stringMap(value: Any?, path: String, decode: (Any?, String, String) -> V): Map<String, V> =
+        obj(value, path).entries.associate { (k, e) -> k to decode(e, path, k) }
 
-    inline fun <V> numberMap(value: Any?, path: String, decode: (Any?, String) -> V): Map<Double, V> =
-        obj(value, path).entries.associate { (k, e) -> keyNumber(k, at(path, k)) to decode(e, at(path, k)) }
+    inline fun <V> numberMap(value: Any?, path: String, decode: (Any?, String, String) -> V): Map<Double, V> =
+        obj(value, path).entries.associate { (k, e) -> keyNumber(k, at(path, k)) to decode(e, path, k) }
 
-    inline fun <K, V> enumMap(value: Any?, path: String, key: (String, String) -> K, decode: (Any?, String) -> V): Map<K, V> =
-        obj(value, path).entries.associate { (k, e) -> key(k, at(path, k)) to decode(e, at(path, k)) }
+    inline fun <K, V> enumMap(value: Any?, path: String, key: (String, String) -> K, decode: (Any?, String, String) -> V): Map<K, V> =
+        obj(value, path).entries.associate { (k, e) -> key(k, at(path, k)) to decode(e, path, k) }
 
     /** JS turns a number key into its shortest text ("1", "1.5"). */
     fun numberKey(key: Double): String =

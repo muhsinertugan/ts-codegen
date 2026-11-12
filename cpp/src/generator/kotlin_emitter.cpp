@@ -129,58 +129,64 @@ namespace ts_codegen
                 return "Any?";
             }
 
-            // Kotlin expression decoding the plain value `v` (at path expression `p`).
-            std::string decode(const TypeRef &t, const std::string &v, const std::string &p, int depth = 0) const
+            // Kotlin expression decoding the plain value `v` at path `p`. Leaves
+            // (primitives, enums) get the path in parts and only join it on an
+            // error; everything else gets the joined path (see PathExpr).
+            std::string decode(const TypeRef &t, const std::string &v, const PathExpr &p, int depth = 0) const
             {
                 const std::string e = "e" + std::to_string(depth);
                 const std::string pv = "p" + std::to_string(depth);
+                const std::string kv = "k" + std::to_string(depth);
+                const std::string full = p.full("TsCodegen");
                 switch (t.kind)
                 {
                 case TypeRef::Kind::Primitive:
                     return "TsCodegen." + std::string(t.name == "string" ? "string" : t.name == "number" ? "number" : "boolean") +
-                           "(" + v + ", " + p + ")";
+                           "(" + v + ", " + p.args() + ")";
                 case TypeRef::Kind::Named:
                 {
                     if (const ModelSchema *a = aliasTarget(t, lookup_); a && !isUnionAlias(*a))
                         return decode(a->aliasOf, v, p, depth);
-                    std::string out = q(t.name) + ".fromJs(" + v + ", " + p;
+                    if (isEnumType(t, lookup_))
+                        return q(t.name) + ".fromJs(" + v + ", " + p.args() + ")";
+                    std::string out = q(t.name) + ".fromJs(" + v + ", " + full;
                     const ModelSchema *s = lookup_(t.name);
                     const std::vector<TypeRef> args = filledArgs(t, lookup_);
                     for (std::size_t i = 0; s && i < args.size() && i < s->typeParams.size(); ++i)
-                        out += ", decode" + s->typeParams[i] + " = { " + e + ", " + pv + " -> " + decode(args[i], e, pv, depth + 1) + " }";
+                        out += ", decode" + s->typeParams[i] + " = { " + e + ", " + pv + " -> " + decode(args[i], e, PathExpr(pv), depth + 1) + " }";
                     return out + ")";
                 }
                 case TypeRef::Kind::TypeParam:
-                    return "decode" + t.name + "(" + v + ", " + p + ")";
+                    return "decode" + t.name + "(" + v + ", " + full + ")";
                 case TypeRef::Kind::Array:
-                    return "TsCodegen.list(" + v + ", " + p + ") { " + e + ", " + pv + " -> " + decode(t.args[0], e, pv, depth + 1) + " }";
+                    return "TsCodegen.list(" + v + ", " + full + ") { " + e + ", " + pv + ", " + kv + " -> " +
+                           decode(t.args[0], e, PathExpr(pv, kv), depth + 1) + " }";
                 case TypeRef::Kind::Map:
                 {
                     const TypeRef &key = t.args[0];
-                    const std::string value = "{ " + e + ", " + pv + " -> " + decode(t.args[1], e, pv, depth + 1) + " }";
+                    const std::string value = "{ " + e + ", " + pv + ", " + kv + " -> " + decode(t.args[1], e, PathExpr(pv, kv), depth + 1) + " }";
                     if (key.kind == TypeRef::Kind::Primitive && key.name == "string")
-                        return "TsCodegen.stringMap(" + v + ", " + p + ") " + value;
+                        return "TsCodegen.stringMap(" + v + ", " + full + ") " + value;
                     if (key.kind == TypeRef::Kind::Primitive)
-                        return "TsCodegen.numberMap(" + v + ", " + p + ") " + value;
-                    return "TsCodegen.enumMap(" + v + ", " + p + ", { k, kp -> " + q(key.name) + ".fromKey(k, kp) }) " + value;
+                        return "TsCodegen.numberMap(" + v + ", " + full + ") " + value;
+                    return "TsCodegen.enumMap(" + v + ", " + full + ", { k, kp -> " + q(key.name) + ".fromKey(k, kp) }) " + value;
                 }
                 case TypeRef::Kind::Optional:
                     return "TsCodegen.optional(" + v + ") { " + e + " -> " + decode(t.args[0], e, p, depth + 1) + " }";
                 case TypeRef::Kind::Variant:
-                    return q(variantName(t)) + ".fromJs(" + v + ", " + p + ")";
+                    return q(variantName(t)) + ".fromJs(" + v + ", " + full + ")";
                 case TypeRef::Kind::Tuple:
                 {
-                    std::string out = "TsCodegen.tuple(" + v + ", " + p + ", " + std::to_string(t.args.size()) + ") { " + e +
-                                      " -> " + q("Tuple") + std::to_string(t.args.size()) + "(";
+                    std::string out = "TsCodegen.tuple(" + v + ", " + full + ", " + std::to_string(t.args.size()) + ") { " + e +
+                                      ", " + pv + " -> " + q("Tuple") + std::to_string(t.args.size()) + "(";
                     for (std::size_t i = 0; i < t.args.size(); ++i)
-                        out += (i ? ", " : "") + decode(t.args[i], e + "[" + std::to_string(i) + "]",
-                                                        "TsCodegen.at(" + p + ", " + std::to_string(i) + ")", depth + 1);
+                        out += (i ? ", " : "") + decode(t.args[i], e + "[" + std::to_string(i) + "]", PathExpr(pv, std::to_string(i)), depth + 1);
                     return out + ") }";
                 }
                 case TypeRef::Kind::Box:
                     return decode(t.args[0], v, p, depth);
                 case TypeRef::Kind::Json:
-                    return v;
+                    return "TsCodegen.json(" + v + ")";
                 }
                 return v;
             }
@@ -267,12 +273,20 @@ namespace ts_codegen
                 for (std::size_t i = 0; i < members.size(); ++i)
                     out += (i ? ", " : "") + members[i].first;
                 out += ") }\n\n";
-                out += I2 + "fun fromWire(value: " + wireType + "): " + e.name + " = known.firstOrNull { " +
-                       (kind == "mixed" ? "TsCodegen.sameValue(it.wire, value)" : "it.wire == value") + " } ?: " + unknown + "(value)\n\n";
-                out += I2 + "fun fromJs(value: Any?, path: String): " + e.name + " = fromWire(" +
-                       (kind == "string" ? "TsCodegen.string(value, path)" : kind == "number" ? "TsCodegen.number(value, path)"
-                                                                                                 : "TsCodegen.stringOrNumber(value, path)") +
-                       ")\n\n";
+                if (kind == "mixed")
+                    out += I2 + "fun fromWire(value: " + wireType + "): " + e.name +
+                           " = known.firstOrNull { TsCodegen.sameValue(it.wire, value) } ?: " + unknown + "(value)\n\n";
+                else
+                {
+                    // a hash lookup; `+ 0.0` turns -0.0 into 0.0, which `==` treated as equal
+                    out += I2 + "private val byWire: Map<" + wireType + ", " + e.name + "> by lazy { known.associateBy { it.wire } }\n\n";
+                    out += I2 + "fun fromWire(value: " + wireType + "): " + e.name + " = byWire[" +
+                           (kind == "number" ? "value + 0.0" : "value") + "] ?: " + unknown + "(value)\n\n";
+                }
+                const std::string read = kind == "string" ? "TsCodegen.string" : kind == "number" ? "TsCodegen.number" : "TsCodegen.stringOrNumber";
+                out += I2 + "fun fromJs(value: Any?, path: String): " + e.name + " = fromWire(" + read + "(value, path))\n";
+                out += I2 + "fun fromJs(value: Any?, parent: String, key: String): " + e.name + " = fromWire(" + read + "(value, parent, key))\n";
+                out += I2 + "fun fromJs(value: Any?, parent: String, index: Int): " + e.name + " = fromWire(" + read + "(value, parent, index))\n\n";
                 out += I2 + "fun fromKey(key: String, path: String): " + e.name + " = " +
                        (kind == "string" ? "fromWire(key)" : kind == "number" ? "fromWire(TsCodegen.keyNumber(key, path))"
                                                                               : "known.firstOrNull { it.toKey() == key } ?: " + unknown + "(key)") +
@@ -357,12 +371,11 @@ namespace ts_codegen
                     for (const FieldSchema *f : data)
                     {
                         const std::string key = str(f->name);
-                        const std::string at = "TsCodegen.at(path, " + key + ")";
                         // `x: T | null` may also arrive without the key: React Native on iOS
                         // drops null-valued keys from NSDictionary, so both platforms accept it
                         const bool nullable = f->optional || f->type.kind == TypeRef::Kind::Optional;
                         const std::string value = nullable ? "m[" + key + "]" : "TsCodegen.required(m, " + key + ", path)";
-                        out += I4 + field(f->name) + " = " + decode(f->type, value, at) + ",\n";
+                        out += I4 + field(f->name) + " = " + decode(f->type, value, PathExpr("path", key)) + ",\n";
                     }
                     out += I3 + ")\n";
                 }
@@ -404,18 +417,18 @@ namespace ts_codegen
                     if (c.kinds.array)
                         add("value is kotlin.collections.List<*>");
                     if (!test.empty())
-                        out += I3 + test + " -> " + c.name + "(" + decode(*c.type, "value", "path") + ")\n";
+                        out += I3 + test + " -> " + c.name + "(" + decode(*c.type, "value", PathExpr("path")) + ")\n";
                 }
                 if (objects.size() == 1)
                     out += I3 + "value is kotlin.collections.Map<*, *> -> " + objects[0]->name + "(" +
-                           decode(*objects[0]->type, "value", "path") + ")\n";
+                           decode(*objects[0]->type, "value", PathExpr("path")) + ")\n";
                 else if (objects.size() > 1)
                 {
                     const std::string key = str(v.name);
                     for (const VariantCase *c : objects)
                         if (c->tag)
                             out += I3 + "value is kotlin.collections.Map<*, *> && TsCodegen.sameValue(TsCodegen.obj(value, path)[" + key + "], " +
-                                   literal(*c->tag) + ") -> " + c->name + "(" + decode(*c->type, "value", "path") + ")\n";
+                                   literal(*c->tag) + ") -> " + c->name + "(" + decode(*c->type, "value", PathExpr("path")) + ")\n";
                     out += I3 + "value is kotlin.collections.Map<*, *> -> throw TsCodegenException(TsCodegen.at(path, " + key +
                            "), \"unknown " + v.name + " \" + TsCodegen.describe(TsCodegen.obj(value, path)[" + key + "]))\n";
                 }
@@ -578,7 +591,7 @@ namespace ts_codegen
                 const std::string loose = looseSpecType(p.type, lookup);
                 rnParams += (rnParams.empty() ? "" : ", ") + name + ": " + rnParamType(loose, p.optional);
                 const TypeRef valueType = p.optional ? makeWrapper(TypeRef::Kind::Optional, p.type) : p.type;
-                args += I3 + k.decode(valueType, "TsCodegenRN.plain(" + name + ")", str(p.name)) + ",\n";
+                args += I3 + k.decode(valueType, "TsCodegenRN.plain(" + name + ")", PathExpr(str(p.name))) + ",\n";
             }
             if (m.promise)
             {

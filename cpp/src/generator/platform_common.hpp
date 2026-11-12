@@ -23,6 +23,35 @@ namespace ts_codegen::platform
         return true;
     }
 
+    // Where a decoded value sits, for error messages ("list.games[3].name").
+    // Decoders only need the path when a value is wrong, so a leaf (string,
+    // number, boolean, enum) gets the enclosing path and its key separately
+    // and joins them only when it throws; containers get the joined path.
+    struct PathExpr
+    {
+        std::string parent; // expression of the enclosing path (a String)
+        std::string key;    // expression of the key (a string literal or an Int); empty: `parent` is the path
+
+        PathExpr(std::string p, std::string k = "") : parent(std::move(p)), key(std::move(k)) {}
+
+        // Arguments for a leaf decoder: (parent, key), or (path).
+        std::string args() const { return key.empty() ? parent : parent + ", " + key; }
+        // The joined path expression, built by `runtime.at(parent, key)`.
+        std::string full(const std::string &runtime) const
+        {
+            return key.empty() ? parent : runtime + ".at(" + parent + ", " + key + ")";
+        }
+    };
+
+    // An enum decodes like a leaf (its errors are a string/number check).
+    inline bool isEnumType(const TypeRef &t, const SchemaLookup &lookup)
+    {
+        if (t.kind != TypeRef::Kind::Named)
+            return false;
+        const ModelSchema *s = lookup(t.name);
+        return s && s->cppKind == CppKind::EnumClass;
+    }
+
     inline std::string lowerFirst(std::string s)
     {
         if (!s.empty())
