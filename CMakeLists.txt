@@ -74,7 +74,10 @@ endif()
 # the CLI (target ts_codegen, binary ts-codegen) and the tests link.
 add_library(ts_codegen_lib STATIC
   cpp/src/generator/parser.cpp
+  cpp/src/generator/ts_lexer.cpp
   cpp/src/generator/ts_parser.cpp
+  cpp/src/generator/ts_parser_statements.cpp
+  cpp/src/generator/ts_parser_types.cpp
   cpp/src/generator/lowering.cpp
   cpp/src/generator/lowering_resolve.cpp
   cpp/src/generator/lowering_literals.cpp
