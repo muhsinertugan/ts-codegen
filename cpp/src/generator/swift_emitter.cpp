@@ -7,7 +7,7 @@
 //   generic interface     -> struct X<T>, decoders/encoders passed as closures
 //   T[] / Record / tuple  -> [T] / [K: V] / TupleN;  x?: T, T | null -> T?
 //   recursive member      -> Box<T> (a struct can't contain itself);  unknown -> JSONValue
-// Decoding reads Foundation values (NSDictionary bridged to [String: Any],
+// Decoding reads Foundation values directly (NSDictionary, NSArray,
 // NSArray, NSString, NSNumber, NSNull); every failure names its path.
 // ===========================================================================
 #include <cstddef>
@@ -133,57 +133,63 @@ namespace ts_codegen
                 return "Any";
             }
 
-            // Swift expression (needs `try`) decoding the Foundation value `v` at path `p`.
-            std::string decode(const TypeRef &t, const std::string &v, const std::string &p, int depth = 0) const
+            // Swift expression decoding `v` at path `p`. Leaves (primitives, enums)
+            // get the path in parts and only join it on an error; everything else
+            // gets the joined path (see PathExpr).
+            std::string decode(const TypeRef &t, const std::string &v, const PathExpr &p, int depth = 0) const
             {
                 const std::string e = "e" + std::to_string(depth);
                 const std::string q = "p" + std::to_string(depth);
+                const std::string k = "k" + std::to_string(depth);
+                const std::string full = p.full(tn());
                 switch (t.kind)
                 {
                 case TypeRef::Kind::Primitive:
-                    return "try " + tn() + "." + (t.name == "string" ? "string" : t.name == "number" ? "number" : "bool") + "(" + v + ", " + p + ")";
+                    return "try " + tn() + "." + (t.name == "string" ? "string" : t.name == "number" ? "number" : "bool") + "(" + v + ", " + p.args() + ")";
                 case TypeRef::Kind::Named:
                 {
                     if (const ModelSchema *a = aliasTarget(t, lookup_); a && !isUnionAlias(*a))
                         return decode(a->aliasOf, v, p, depth);
-                    std::string out = "try " + name(t.name) + ".fromJs(" + v + ", " + p;
+                    if (isEnumType(t, lookup_))
+                        return "try " + name(t.name) + ".fromJs(" + v + ", " + p.args() + ")";
+                    std::string out = "try " + name(t.name) + ".fromJs(" + v + ", " + full;
                     const ModelSchema *s = lookup_(t.name);
                     const std::vector<TypeRef> args = filledArgs(t, lookup_);
                     for (std::size_t i = 0; s && i < args.size() && i < s->typeParams.size(); ++i)
-                        out += ", decode" + s->typeParams[i] + ": { " + e + ", " + q + " in " + decode(args[i], e, q, depth + 1) + " }";
+                        out += ", decode" + s->typeParams[i] + ": { " + e + ", " + q + " in " + decode(args[i], e, PathExpr(q), depth + 1) + " }";
                     return out + ")";
                 }
                 case TypeRef::Kind::TypeParam:
-                    return "try decode" + t.name + "(" + v + ", " + p + ")";
+                    return "try decode" + t.name + "(" + v + ", " + full + ")";
                 case TypeRef::Kind::Array:
-                    return "try " + tn() + ".list(" + v + ", " + p + ") { " + e + ", " + q + " in " + decode(t.args[0], e, q, depth + 1) + " }";
+                    return "try " + tn() + ".list(" + v + ", " + full + ") { " + e + ", " + q + ", " + k + " in " +
+                           decode(t.args[0], e, PathExpr(q, k), depth + 1) + " }";
                 case TypeRef::Kind::Map:
                 {
                     const TypeRef &key = t.args[0];
-                    const std::string value = "{ " + e + ", " + q + " in " + decode(t.args[1], e, q, depth + 1) + " }";
+                    const std::string value = "{ " + e + ", " + q + ", " + k + " in " + decode(t.args[1], e, PathExpr(q, k), depth + 1) + " }";
                     if (key.kind == TypeRef::Kind::Primitive && key.name == "string")
-                        return "try " + tn() + ".stringMap(" + v + ", " + p + ") " + value;
+                        return "try " + tn() + ".stringMap(" + v + ", " + full + ") " + value;
                     if (key.kind == TypeRef::Kind::Primitive)
-                        return "try " + tn() + ".numberMap(" + v + ", " + p + ") " + value;
-                    return "try " + tn() + ".enumMap(" + v + ", " + p + ", { k, kp in try " + name(key.name) + ".fromKey(k, kp) }) " + value;
+                        return "try " + tn() + ".numberMap(" + v + ", " + full + ") " + value;
+                    return "try " + tn() + ".enumMap(" + v + ", " + full + ", { k, kp in try " + name(key.name) + ".fromKey(k, kp) }) " + value;
                 }
                 case TypeRef::Kind::Optional:
                     return "try " + tn() + ".optional(" + v + ") { " + e + " in " + decode(t.args[0], e, p, depth + 1) + " }";
                 case TypeRef::Kind::Variant:
-                    return "try " + name(variantName(t)) + ".fromJs(" + v + ", " + p + ")";
+                    return "try " + name(variantName(t)) + ".fromJs(" + v + ", " + full + ")";
                 case TypeRef::Kind::Tuple:
                 {
-                    std::string out = "try " + tn() + ".tuple(" + v + ", " + p + ", " + std::to_string(t.args.size()) + ") { " + e +
-                                      " in " + name("Tuple") + std::to_string(t.args.size()) + "(";
+                    std::string out = "try " + tn() + ".tuple(" + v + ", " + full + ", " + std::to_string(t.args.size()) + ") { " + e +
+                                      ", " + q + " in " + name("Tuple") + std::to_string(t.args.size()) + "(";
                     for (std::size_t i = 0; i < t.args.size(); ++i)
-                        out += (i ? ", " : "") + decode(t.args[i], e + "[" + std::to_string(i) + "]",
-                                                        tn() + ".at(" + p + ", " + std::to_string(i) + ")", depth + 1);
+                        out += (i ? ", " : "") + decode(t.args[i], e + "[" + std::to_string(i) + "]", PathExpr(q, std::to_string(i)), depth + 1);
                     return out + ") }";
                 }
                 case TypeRef::Kind::Box:
                     return name("Box") + "(" + decode(t.args[0], v, p, depth) + ")";
                 case TypeRef::Kind::Json:
-                    return "try " + name("JSONValue") + ".fromJs(" + v + ", " + p + ")";
+                    return "try " + name("JSONValue") + ".fromJs(" + v + ", " + full + ")";
                 }
                 return v;
             }
@@ -210,7 +216,7 @@ namespace ts_codegen
                 case TypeRef::Kind::TypeParam:
                     return "encode" + t.name + "(" + x + ")";
                 case TypeRef::Kind::Array:
-                    return x + ".map { " + e + " -> Any in " + encode(t.args[0], e, depth + 1) + " }";
+                    return tn() + ".array(" + x + ") { " + e + " -> Any in " + encode(t.args[0], e, depth + 1) + " }";
                 case TypeRef::Kind::Map:
                 {
                     const TypeRef &key = t.args[0];
@@ -231,7 +237,7 @@ namespace ts_codegen
                     std::string out = "[";
                     for (std::size_t i = 0; i < t.args.size(); ++i)
                         out += (i ? ", " : "") + encode(t.args[i], x + "." + tupleField(i), depth + 1);
-                    return out + "] as [Any]";
+                    return out + "] as NSArray";
                 }
                 case TypeRef::Kind::Box:
                     return encode(t.args[0], x + ".value", depth);
@@ -283,9 +289,13 @@ namespace ts_codegen
                         out += I2 + "case " + (m->wireIsNumber ? num(m->wireValue) : str(m->wireValue)) + ": self = ." + c + "\n";
                     out += I2 + "default: self = ." + unknown + "(wire)\n" + I2 + "}\n" + I1 + "}\n\n";
                 }
+                const std::string read = tn() + "." + (kind == "string" ? "string" : kind == "number" ? "number" : "stringOrNumber");
                 out += I1 + "public static func fromJs(_ value: Any?, _ path: String) throws -> " + self + " {\n" + I2 + self +
-                       "(wire: try " + tn() + "." +
-                       (kind == "string" ? "string" : kind == "number" ? "number" : "stringOrNumber") + "(value, path))\n" + I1 + "}\n\n";
+                       "(wire: try " + read + "(value, path))\n" + I1 + "}\n\n";
+                out += I1 + "public static func fromJs(_ value: Any?, _ parent: String, _ key: String) throws -> " + self + " {\n" + I2 + self +
+                       "(wire: try " + read + "(value, parent, key))\n" + I1 + "}\n\n";
+                out += I1 + "public static func fromJs(_ value: Any?, _ parent: String, _ index: Int) throws -> " + self + " {\n" + I2 + self +
+                       "(wire: try " + read + "(value, parent, index))\n" + I1 + "}\n\n";
                 out += I1 + "public static func fromKey(_ key: String, _ path: String) throws -> " + self + " {\n" + I2 +
                        (kind == "number" ? self + "(wire: try " + tn() + ".keyNumber(key, path))"
                         : kind == "mixed" ? self + "(wire: " + tn() + ".numberOrString(key))"
@@ -309,6 +319,21 @@ namespace ts_codegen
                 }
                 const std::string selfType = self + (generics.empty() ? "" : "<" + generics + ">");
                 std::string out;
+                // The wire keys as NSStrings, created once: a Swift String key is
+                // converted to NSString on every NSDictionary lookup or insert.
+                // (Its own enum: generic types can't have static stored properties.)
+                const std::string keys = self + "WireKeys";
+                auto keyOf = [&](const FieldSchema &f)
+                {
+                    return keys + ".k" + std::to_string(&f - s.fields.data());
+                };
+                if (!s.fields.empty())
+                {
+                    out += "private enum " + keys + " {\n";
+                    for (const FieldSchema &f : s.fields)
+                        out += I1 + "static let k" + std::to_string(&f - s.fields.data()) + ": NSString = " + str(f.name) + "\n";
+                    out += "}\n\n";
+                }
                 if (!s.origin.empty())
                     out += "/// from " + s.origin + "\n";
                 out += "public struct " + selfType + (generics.empty() ? ": Equatable" : "") + " {\n";
@@ -332,7 +357,7 @@ namespace ts_codegen
                        selfType + " {\n" + I2 + (s.fields.empty() ? "_ = try " : "let m = try ") + tn() + ".object(value, path)\n";
                 for (const FieldSchema &f : s.fields)
                     if (f.constant)
-                        out += I2 + "try " + tn() + ".constant(m, " + str(f.name) + ", " + literal(*f.constant) + ", path)\n";
+                        out += I2 + "try " + tn() + ".constant(m, " + keyOf(f) + ", " + literal(*f.constant) + ", path)\n";
                 out += I2 + "return " + selfType + "(";
                 bool first = true;
                 for (const FieldSchema &f : s.fields)
@@ -340,12 +365,11 @@ namespace ts_codegen
                     if (f.constant)
                         continue;
                     const std::string key = str(f.name);
-                    const std::string at = tn() + ".at(path, " + key + ")";
                     // `x: T | null` may also arrive without the key: React Native on iOS
                     // drops null-valued keys from NSDictionary
                     const bool nullable = f.optional || f.type.kind == TypeRef::Kind::Optional;
-                    const std::string value = nullable ? "m[" + key + "]" : "try " + tn() + ".required(m, " + key + ", path)";
-                    out += std::string(first ? "\n" : ",\n") + I3 + bare(field(f.name)) + ": " + decode(f.type, value, at);
+                    const std::string value = nullable ? "m.object(forKey: " + keyOf(f) + ")" : "try " + tn() + ".required(m, " + keyOf(f) + ", path)";
+                    out += std::string(first ? "\n" : ",\n") + I3 + bare(field(f.name)) + ": " + decode(f.type, value, PathExpr("path", key));
                     first = false;
                 }
                 out += (first ? "" : "\n" + I2) + ")\n" + I1 + "}\n\n";
@@ -353,13 +377,15 @@ namespace ts_codegen
                 // toJs
                 if (s.fields.empty())
                 {
-                    out += I1 + "public func toJs(" + encoders + ") -> [String: Any] { [:] }\n}\n";
+                    out += I1 + "public func toJs(" + encoders + ") -> NSDictionary { NSDictionary() }\n}\n";
                     return out;
                 }
-                out += I1 + "public func toJs(" + encoders + ") -> [String: Any] {\n" + I2 + "var out: [String: Any] = [:]\n";
+                // built as Foundation objects: React Native reads them without converting
+                out += I1 + "public func toJs(" + encoders + ") -> NSDictionary {\n" + I2 + "let out = NSMutableDictionary(capacity: " +
+                       std::to_string(s.fields.size()) + ")\n";
                 for (const FieldSchema &f : s.fields)
                 {
-                    const std::string key = str(f.name);
+                    const std::string key = keyOf(f);
                     const std::string n = field(f.name);
                     if (f.constant)
                         out += I2 + "out[" + key + "] = " + literal(*f.constant) + "\n";
@@ -414,21 +440,21 @@ namespace ts_codegen
                     if (c.kinds.boolean)
                         add(tn() + ".isBool(value)");
                     if (c.kinds.array)
-                        add("value is [Any]");
+                        add("value is NSArray");
                     if (!test.empty())
-                        out += I2 + "if " + test + " { return ." + caseName(c) + "(" + decode(*c.type, "value", "path") + ") }\n";
+                        out += I2 + "if " + test + " { return ." + caseName(c) + "(" + decode(*c.type, "value", PathExpr("path")) + ") }\n";
                 }
                 if (objects.size() == 1)
-                    out += I2 + "if value is [String: Any] { return ." + caseName(*objects[0]) + "(" +
-                           decode(*objects[0]->type, "value", "path") + ") }\n";
+                    out += I2 + "if value is NSDictionary { return ." + caseName(*objects[0]) + "(" +
+                           decode(*objects[0]->type, "value", PathExpr("path")) + ") }\n";
                 else if (objects.size() > 1)
                 {
                     const std::string key = str(v.name);
-                    out += I2 + "if let m = value as? [String: Any] {\n";
+                    out += I2 + "if let m = value as? NSDictionary {\n";
                     for (const VariantCase *c : objects)
                         if (c->tag)
                             out += I3 + "if " + tn() + ".sameValue(m[" + key + "], " + literal(*c->tag) + ") { return ." + caseName(*c) +
-                                   "(" + decode(*c->type, "value", "path") + ") }\n";
+                                   "(" + decode(*c->type, "value", PathExpr("path")) + ") }\n";
                     out += I3 + "throw " + name("TsCodegenError") + "(path: " + tn() + ".at(path, " + key + "), reason: \"unknown " +
                            v.name + " \\(" + tn() + ".describe(m[" + key + "]))\")\n" + I2 + "}\n";
                 }
@@ -578,7 +604,7 @@ namespace ts_codegen
                 const std::string loose = looseSpecType(p.type, lookup);
                 objcParams += (objcParams.empty() ? "_ " : ", ") + n + ": " + objcParamType(loose, p.optional);
                 const TypeRef valueType = p.optional ? makeWrapper(TypeRef::Kind::Optional, p.type) : p.type;
-                args += (args.empty() ? "" : ", ") + label + s.decode(valueType, n, str(p.name));
+                args += (args.empty() ? "" : ", ") + label + s.decode(valueType, n, PathExpr(str(p.name)));
             }
             if (m.promise)
             {
@@ -618,7 +644,7 @@ namespace ts_codegen
                 else if (loose == "number" || loose == "boolean")
                     convert = optional ? "result.map { NSNumber(value: $0) }" : "NSNumber(value: result)";
                 else
-                    convert = s.encode(*m.returns, "result") + " as? " + rt.substr(0, rt.size() - 1);
+                    convert = "(" + s.encode(*m.returns, "result") + " as Any) as? " + rt.substr(0, rt.size() - 1);
                 methods += I1 + "/// Synchronous: a payload that doesn't match the TS type raises, so JS gets the error.\n" + head +
                            " -> " + rt + " {\n" +
                            body(I2 + "let result = " + call + "\n" + I2 + "return " + convert + "\n",

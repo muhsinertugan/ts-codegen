@@ -44,48 +44,59 @@ public enum @@TsCodegen {
         if isBool(value) { return "a boolean (\((value as! NSNumber).boolValue))" }
         if isNumber(value) { return "a number (\(value!))" }
         if let s = value as? String { return "a string (\"\(s)\")" }
-        if value is [Any] { return "an array" }
-        if value is [String: Any] { return "an object" }
+        if value is NSArray { return "an array" }
+        if value is NSDictionary { return "an object" }
         return "\(type(of: value!))"
     }
 
-    public static func object(_ value: Any?, _ path: String) throws -> [String: Any] {
-        guard let m = value as? [String: Any] else {
+    public static func object(_ value: Any?, _ path: String) throws -> NSDictionary {
+        guard let m = value as? NSDictionary else {
             throw @@TsCodegenError(path: path, reason: "expected an object, got \(describe(value))")
         }
         return m
     }
 
-    public static func string(_ value: Any?, _ path: String) throws -> String {
-        guard let s = value as? String else { throw @@TsCodegenError(path: path, reason: "expected a string, got \(describe(value))") }
+    // Leaf readers. Each also comes as (parent, key) and (parent, index): the
+    // generated code passes the path in parts so that it's only built when a
+    // value is wrong, not for every field read.
+    public static func string(_ value: Any?, _ path: @autoclosure () -> String) throws -> String {
+        guard let s = value as? String else { throw expected("a string", value, path()) }
         return s
     }
+    public static func string(_ value: Any?, _ parent: String, _ key: String) throws -> String { try string(value, at(parent, key)) }
+    public static func string(_ value: Any?, _ parent: String, _ index: Int) throws -> String { try string(value, at(parent, index)) }
 
-    public static func number(_ value: Any?, _ path: String) throws -> Double {
-        guard isNumber(value), let n = value as? NSNumber else {
-            throw @@TsCodegenError(path: path, reason: "expected a number, got \(describe(value))")
-        }
+    public static func number(_ value: Any?, _ path: @autoclosure () -> String) throws -> Double {
+        guard isNumber(value), let n = value as? NSNumber else { throw expected("a number", value, path()) }
         return n.doubleValue
     }
+    public static func number(_ value: Any?, _ parent: String, _ key: String) throws -> Double { try number(value, at(parent, key)) }
+    public static func number(_ value: Any?, _ parent: String, _ index: Int) throws -> Double { try number(value, at(parent, index)) }
 
-    public static func bool(_ value: Any?, _ path: String) throws -> Bool {
-        guard isBool(value), let n = value as? NSNumber else {
-            throw @@TsCodegenError(path: path, reason: "expected a boolean, got \(describe(value))")
-        }
+    public static func bool(_ value: Any?, _ path: @autoclosure () -> String) throws -> Bool {
+        guard isBool(value), let n = value as? NSNumber else { throw expected("a boolean", value, path()) }
         return n.boolValue
     }
+    public static func bool(_ value: Any?, _ parent: String, _ key: String) throws -> Bool { try bool(value, at(parent, key)) }
+    public static func bool(_ value: Any?, _ parent: String, _ index: Int) throws -> Bool { try bool(value, at(parent, index)) }
 
-    public static func stringOrNumber(_ value: Any?, _ path: String) throws -> Any {
+    public static func stringOrNumber(_ value: Any?, _ path: @autoclosure () -> String) throws -> Any {
         if let s = value as? String { return s }
         if isNumber(value), let n = value as? NSNumber { return n.doubleValue }
-        throw @@TsCodegenError(path: path, reason: "expected a string or a number, got \(describe(value))")
+        throw expected("a string or a number", value, path())
+    }
+    public static func stringOrNumber(_ value: Any?, _ parent: String, _ key: String) throws -> Any { try stringOrNumber(value, at(parent, key)) }
+    public static func stringOrNumber(_ value: Any?, _ parent: String, _ index: Int) throws -> Any { try stringOrNumber(value, at(parent, index)) }
+
+    static func expected(_ what: String, _ value: Any?, _ path: String) -> @@TsCodegenError {
+        @@TsCodegenError(path: path, reason: "expected \(what), got \(describe(value))")
     }
 
     public static func numberOrString(_ key: String) -> Any { Double(key) ?? key }
 
     /// A required key must be present (its value may still be null for `T | null`).
-    public static func required(_ map: [String: Any], _ key: String, _ path: String) throws -> Any? {
-        guard let v = map[key] else { throw @@TsCodegenError(path: at(path, key), reason: "required field is missing") }
+    public static func required(_ map: NSDictionary, _ key: NSString, _ path: String) throws -> Any? {
+        guard let v = map.object(forKey: key) else { throw @@TsCodegenError(path: at(path, key as String), reason: "required field is missing") }
         return v
     }
 
@@ -95,42 +106,63 @@ public enum @@TsCodegen {
         return try decode(v)
     }
 
-    public static func list<T>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> T) throws -> [T] {
-        guard let a = value as? [Any] else { throw @@TsCodegenError(path: path, reason: "expected an array, got \(describe(value))") }
-        return try a.enumerated().map { i, e in try decode(e, at(path, i)) }
+    /// `decode` gets each element with the array's path and its index.
+    public static func list<T>(_ value: Any?, _ path: String, _ decode: (Any?, String, Int) throws -> T) throws -> [T] {
+        guard let a = value as? NSArray else { throw @@TsCodegenError(path: path, reason: "expected an array, got \(describe(value))") }
+        var out: [T] = []
+        out.reserveCapacity(a.count)
+        for i in 0..<a.count { out.append(try decode(a[i], path, i)) }
+        return out
     }
 
-    public static func tuple<T>(_ value: Any?, _ path: String, _ size: Int, _ build: ([Any]) throws -> T) throws -> T {
+    public static func tuple<T>(_ value: Any?, _ path: String, _ size: Int, _ build: ([Any], String) throws -> T) throws -> T {
         guard let a = value as? [Any] else {
             throw @@TsCodegenError(path: path, reason: "expected an array of \(size) (tuple), got \(describe(value))")
         }
         guard a.count == size else {
             throw @@TsCodegenError(path: path, reason: "expected an array of \(size) elements (tuple), got \(a.count)")
         }
-        return try build(a)
+        return try build(a, path)
     }
 
-    public static func stringMap<V>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> V) throws -> [String: V] {
-        var out: [String: V] = [:]
-        for (k, e) in try object(value, path) { out[k] = try decode(e, at(path, k)) }
+    /// The entries of an object; JSON object keys are always strings.
+    static func entries(_ value: Any?, _ path: String) throws -> [(String, Any)] {
+        let m = try object(value, path)
+        var out: [(String, Any)] = []
+        out.reserveCapacity(m.count)
+        for (k, e) in m { out.append(("\(k)", e)) }
         return out
     }
 
-    public static func numberMap<V>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> V) throws -> [Double: V] {
+    /// `decode` gets each value with the object's path and its key.
+    public static func stringMap<V>(_ value: Any?, _ path: String, _ decode: (Any?, String, String) throws -> V) throws -> [String: V] {
+        var out: [String: V] = [:]
+        for (k, e) in try entries(value, path) { out[k] = try decode(e, path, k) }
+        return out
+    }
+
+    public static func numberMap<V>(_ value: Any?, _ path: String, _ decode: (Any?, String, String) throws -> V) throws -> [Double: V] {
         var out: [Double: V] = [:]
-        for (k, e) in try object(value, path) { out[try keyNumber(k, at(path, k))] = try decode(e, at(path, k)) }
+        for (k, e) in try entries(value, path) { out[try keyNumber(k, at(path, k))] = try decode(e, path, k) }
         return out
     }
 
     public static func enumMap<K: Hashable, V>(_ value: Any?, _ path: String, _ key: (String, String) throws -> K,
-                                               _ decode: (Any?, String) throws -> V) throws -> [K: V] {
+                                               _ decode: (Any?, String, String) throws -> V) throws -> [K: V] {
         var out: [K: V] = [:]
-        for (k, e) in try object(value, path) { out[try key(k, at(path, k))] = try decode(e, at(path, k)) }
+        for (k, e) in try entries(value, path) { out[try key(k, at(path, k))] = try decode(e, path, k) }
         return out
     }
 
-    public static func encodeMap<K, V>(_ map: [K: V], _ key: (K) -> String, _ value: (V) -> Any) -> [String: Any] {
-        var out: [String: Any] = [:]
+    /// An array as an NSArray, so React Native reads it without converting it.
+    public static func array<T>(_ list: [T], _ value: (T) -> Any) -> NSArray {
+        let out = NSMutableArray(capacity: list.count)
+        for e in list { out.add(value(e)) }
+        return out
+    }
+
+    public static func encodeMap<K, V>(_ map: [K: V], _ key: (K) -> String, _ value: (V) -> Any) -> NSDictionary {
+        let out = NSMutableDictionary(capacity: map.count)
         for (k, v) in map { out[key(k)] = value(v) }
         return out
     }
@@ -157,10 +189,10 @@ public enum @@TsCodegen {
         return false
     }
 
-    public static func constant(_ map: [String: Any], _ key: String, _ expected: Any, _ path: String) throws {
+    public static func constant(_ map: NSDictionary, _ key: NSString, _ expected: Any, _ path: String) throws {
         let actual = try required(map, key, path)
         if !sameValue(actual, expected) {
-            throw @@TsCodegenError(path: at(path, key), reason: "expected \(expected), got \(describe(actual))")
+            throw @@TsCodegenError(path: at(path, key as String), reason: "expected \(expected), got \(describe(actual))")
         }
     }
 
