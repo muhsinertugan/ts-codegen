@@ -149,214 +149,280 @@ Kotlin / Swift:
 exit status: 0 on success, 1 if any file failed, 2 on bad usage
 )";
 
-} // namespace
+    // --- command line --------------------------------------------------------
 
-int main(int argc, char **argv)
-{
-    fs::path rootArg, outDir, specOut, wrapperOut, nativeOut;
-    std::string rnSpecHeader = "AppSpecsJSI.h";
-    fs::path kotlinOut, swiftOut;
-    ts_codegen::KotlinOptions kotlin;
-    ts_codegen::SwiftOptions swift;
-    std::vector<std::string> platformModules;
-    std::vector<std::string> inputs;
+    struct Options
+    {
+        fs::path root, out, specOut, wrapperOut, nativeOut, kotlinOut, swiftOut;
+        std::string rnSpecHeader = "AppSpecsJSI.h";
+        ts_codegen::KotlinOptions kotlin;
+        ts_codegen::SwiftOptions swift;
+        std::vector<std::string> platformModules;
+        std::vector<std::string> inputs;
+    };
 
-    const auto usageError = [](const std::string &message)
+    int usageError(const std::string &message)
     {
         std::cerr << "ts-codegen: " << message << "\n(run ts-codegen --help for usage)\n";
         return 2;
-    };
-    bool onlyFiles = false; // after "--", everything is a file
-    for (int i = 1; i < argc; ++i)
-    {
-        const std::string arg = argv[i];
-        if (onlyFiles || arg.empty() || arg[0] != '-')
-        {
-            inputs.push_back(arg);
-            continue;
-        }
-        if (arg == "--")
-        {
-            onlyFiles = true;
-            continue;
-        }
-        if (arg == "-h" || arg == "--help")
-        {
-            std::cout << kUsage;
-            return 0;
-        }
-        // every other option takes a value
-        std::string *stringValue = nullptr;
-        fs::path *pathValue = nullptr;
-        if (arg == "--out")
-            pathValue = &outDir;
-        else if (arg == "--root")
-            pathValue = &rootArg;
-        else if (arg == "--rn-spec-out")
-            pathValue = &specOut;
-        else if (arg == "--rn-wrapper-out")
-            pathValue = &wrapperOut;
-        else if (arg == "--rn-native-out")
-            pathValue = &nativeOut;
-        else if (arg == "--rn-spec-header")
-            stringValue = &rnSpecHeader;
-        else if (arg == "--kotlin-out")
-            pathValue = &kotlinOut;
-        else if (arg == "--kotlin-package")
-            stringValue = &kotlin.package;
-        else if (arg == "--swift-out")
-            pathValue = &swiftOut;
-        else if (arg == "--swift-prefix")
-            stringValue = &swift.prefix;
-        else if (arg != "--rn-platform-module")
-            return usageError("unknown option " + arg);
-        if (i + 1 >= argc)
-            return usageError(arg + " needs a value");
-        const std::string value = argv[++i];
-        if (pathValue)
-            *pathValue = value;
-        else if (stringValue)
-            *stringValue = value;
-        else
-            platformModules.push_back(value);
     }
 
-    // The repo root is only needed for the defaults: no files, or no --out.
-    const fs::path repoRoot = findRepoRoot(rootArg);
-    const bool needsRoot = inputs.empty() || outDir.empty();
-    if (needsRoot && repoRoot.empty())
-        return usageError(std::string("can't find the repo root (ts/src/models) for the default ") +
-                          (inputs.empty() ? "input files" : "--out") +
-                          "; pass --root DIR or set TS_CODEGEN_REPO_ROOT" +
-                          (inputs.empty() ? ", or pass the .ts files" : ", or pass --out DIR"));
-    const fs::path modelsDir = repoRoot / "ts" / "src" / "models";
-    if (inputs.empty() && !fs::is_directory(modelsDir))
-        return usageError("no input files, and " + modelsDir.string() + " is not a directory");
-    if (outDir.empty())
-        outDir = repoRoot / "cpp" / "generated" / "models";
-    if (nativeOut.empty())
-        nativeOut = outDir;
-    if (inputs.empty())
+    // Reads the command line into `o`. Returns an exit code when the run stops
+    // here (--help, bad usage).
+    std::optional<int> parseArgs(int argc, char **argv, Options &o)
     {
-        // Every model file in the folder except index.ts, which only re-exports.
-        const std::vector<std::string> notModels = {"index.ts"};
-        for (const fs::directory_entry &entry : fs::directory_iterator(modelsDir))
+        bool onlyFiles = false; // after "--", everything is a file
+        for (int i = 1; i < argc; ++i)
         {
-            const fs::path &p = entry.path();
-            const std::string name = p.filename().string();
-            if (p.extension() == ".ts" &&
-                std::find(notModels.begin(), notModels.end(), name) == notModels.end())
-                inputs.push_back(p.string());
-        }
-        std::sort(inputs.begin(), inputs.end());
-    }
-
-    std::error_code ec;
-    if (!kotlinOut.empty() && kotlin.package.empty())
-    {
-        return usageError("--kotlin-out needs --kotlin-package");
-    }
-    for (const fs::path &dir : {outDir, specOut, wrapperOut, nativeOut, kotlinOut, swiftOut})
-    {
-        if (dir.empty())
-            continue;
-        fs::create_directories(dir, ec);
-        if (ec)
-        {
-            std::cerr << "cannot create " << dir << ": " << ec.message() << '\n';
-            return 1;
-        }
-    }
-
-    const std::vector<ts_codegen::ProgramFile> program = ts_codegen::parseProgram(inputs, readFile);
-
-    // Source checksums (Phase 6): a file's stamp hashes it plus everything it
-    // imports, transitively — imports in sorted order after the file itself.
-    std::map<std::string, const ts_codegen::ProgramFile *> byPath;
-    for (const ts_codegen::ProgramFile &file : program)
-        byPath[file.path] = &file;
-    const auto stampFor = [&](const ts_codegen::ProgramFile &entry)
-    {
-        std::vector<std::string> seen = {entry.path};
-        for (std::size_t i = 0; i < seen.size(); ++i)
-            if (const auto it = byPath.find(seen[i]); it != byPath.end())
-                for (const std::string &dep : it->second->result.imports)
-                    if (std::find(seen.begin(), seen.end(), dep) == seen.end())
-                        seen.push_back(dep);
-        std::sort(seen.begin() + 1, seen.end());
-        std::vector<ts_codegen::StampSource> sources;
-        for (const std::string &path : seen)
-            sources.push_back({displayPath(path, repoRoot), readFile(path).value_or("")});
-        return ts_codegen::stampLine(sources);
-    };
-
-    // Types from every file, so a header can see the ones it imports.
-    std::map<std::string, const ts_codegen::ModelSchema *> allTypes;
-    for (const ts_codegen::ProgramFile &file : program)
-        for (const ts_codegen::ModelSchema &s : file.result.schemas)
-            allTypes[s.name] = &s;
-    ts_codegen::HeaderContext context;
-    context.lookup = [&allTypes](const std::string &name) -> const ts_codegen::ModelSchema *
-    {
-        const auto it = allTypes.find(name);
-        return it == allTypes.end() ? nullptr : it->second;
-    };
-
-    std::map<std::string, std::string> stemOwner;
-    std::vector<ts_codegen::ModuleSchema> modules;
-    int failures = 0;
-    for (const ts_codegen::ProgramFile &file : program)
-    {
-        const std::string relStr = displayPath(file.path, repoRoot);
-        const bool isEntry = std::find_if(inputs.begin(), inputs.end(), [&](const std::string &in)
-                                          { return fs::path(in).lexically_normal() == fs::path(file.path).lexically_normal(); }) != inputs.end();
-        std::vector<std::string> errors = file.result.errors;
-        const std::string stem = headerStem(file.path);
-        if (const auto [it, inserted] = stemOwner.emplace(stem, relStr); !inserted)
-            errors.push_back("generates " + stem + ".hpp, like " + it->second + " (rename one of the files)");
-        if (!file.result.modules.empty() && (specOut.empty() || wrapperOut.empty()))
-            errors.push_back("declares a TurboModule spec: pass --rn-spec-out and --rn-wrapper-out");
-        if (errors.empty() && file.result.schemas.empty() && file.result.modules.empty())
-        {
-            if (isEntry)
-                errors.push_back("no supported models");
+            const std::string arg = argv[i];
+            if (onlyFiles || arg.empty() || arg[0] != '-')
+            {
+                o.inputs.push_back(arg);
+                continue;
+            }
+            if (arg == "--")
+            {
+                onlyFiles = true;
+                continue;
+            }
+            if (arg == "-h" || arg == "--help")
+            {
+                std::cout << kUsage;
+                return 0;
+            }
+            // every other option takes a value
+            std::string *stringValue = nullptr;
+            fs::path *pathValue = nullptr;
+            if (arg == "--out")
+                pathValue = &o.out;
+            else if (arg == "--root")
+                pathValue = &o.root;
+            else if (arg == "--rn-spec-out")
+                pathValue = &o.specOut;
+            else if (arg == "--rn-wrapper-out")
+                pathValue = &o.wrapperOut;
+            else if (arg == "--rn-native-out")
+                pathValue = &o.nativeOut;
+            else if (arg == "--rn-spec-header")
+                stringValue = &o.rnSpecHeader;
+            else if (arg == "--kotlin-out")
+                pathValue = &o.kotlinOut;
+            else if (arg == "--kotlin-package")
+                stringValue = &o.kotlin.package;
+            else if (arg == "--swift-out")
+                pathValue = &o.swiftOut;
+            else if (arg == "--swift-prefix")
+                stringValue = &o.swift.prefix;
+            else if (arg != "--rn-platform-module")
+                return usageError("unknown option " + arg);
+            if (i + 1 >= argc)
+                return usageError(arg + " needs a value");
+            const std::string value = argv[++i];
+            if (pathValue)
+                *pathValue = value;
+            else if (stringValue)
+                *stringValue = value;
             else
-                continue; // e.g. an index.ts that only re-exports
+                o.platformModules.push_back(value);
         }
-        if (!errors.empty())
+        return std::nullopt;
+    }
+
+    // Fills in what wasn't given (inputs, --out, --rn-native-out) from the repo
+    // root, and checks the options that go together. Returns an exit code on
+    // bad usage.
+    std::optional<int> applyDefaults(Options &o, const fs::path &repoRoot)
+    {
+        // The repo root is only needed for the defaults: no files, or no --out.
+        const bool needsRoot = o.inputs.empty() || o.out.empty();
+        if (needsRoot && repoRoot.empty())
+            return usageError(std::string("can't find the repo root (ts/src/models) for the default ") +
+                              (o.inputs.empty() ? "input files" : "--out") +
+                              "; pass --root DIR or set TS_CODEGEN_REPO_ROOT" +
+                              (o.inputs.empty() ? ", or pass the .ts files" : ", or pass --out DIR"));
+        const fs::path modelsDir = repoRoot / "ts" / "src" / "models";
+        if (o.inputs.empty() && !fs::is_directory(modelsDir))
+            return usageError("no input files, and " + modelsDir.string() + " is not a directory");
+        if (o.out.empty())
+            o.out = repoRoot / "cpp" / "generated" / "models";
+        if (o.nativeOut.empty())
+            o.nativeOut = o.out;
+        if (o.inputs.empty())
         {
-            // Refuse to write a header we know is wrong or won't compile.
-            for (const std::string &error : errors)
-                std::cerr << relStr << ": error: " << error << '\n';
-            ++failures;
-            continue;
+            // Every model file in the folder except index.ts, which only re-exports.
+            for (const fs::directory_entry &entry : fs::directory_iterator(modelsDir))
+            {
+                const fs::path &p = entry.path();
+                if (p.extension() == ".ts" && p.filename() != "index.ts")
+                    o.inputs.push_back(p.string());
+            }
+            std::sort(o.inputs.begin(), o.inputs.end());
+        }
+        if (!o.kotlinOut.empty() && o.kotlin.package.empty())
+            return usageError("--kotlin-out needs --kotlin-package");
+        return std::nullopt;
+    }
+
+    bool createOutputDirs(const Options &o)
+    {
+        for (const fs::path &dir : {o.out, o.specOut, o.wrapperOut, o.nativeOut, o.kotlinOut, o.swiftOut})
+        {
+            if (dir.empty())
+                continue;
+            std::error_code ec;
+            fs::create_directories(dir, ec);
+            if (ec)
+            {
+                std::cerr << "cannot create " << dir << ": " << ec.message() << '\n';
+                return false;
+            }
+        }
+        return true;
+    }
+
+    // --- generation ------------------------------------------------------------
+
+    // Writes everything generated from a parsed program, file by file. A file
+    // with errors gets nothing written; the others are unaffected.
+    class Generator
+    {
+    public:
+        Generator(const Options &o, const fs::path &repoRoot, const std::vector<ts_codegen::ProgramFile> &program)
+            : o_(o), repoRoot_(repoRoot)
+        {
+            for (const ts_codegen::ProgramFile &file : program)
+            {
+                byPath_[file.path] = &file;
+                // Types from every file, so a header can see the ones it imports.
+                for (const ts_codegen::ModelSchema &s : file.result.schemas)
+                    allTypes_[s.name] = &s;
+            }
+            context_.lookup = [this](const std::string &name) -> const ts_codegen::ModelSchema *
+            {
+                const auto it = allTypes_.find(name);
+                return it == allTypes_.end() ? nullptr : it->second;
+            };
         }
 
-        const std::string stamp = stampFor(file);
-        const auto write = [&stamp](const fs::path &path, const std::string &content)
-        { writeIfChanged(path, ts_codegen::insertStamp(content, stamp)); };
-
-        context.includes.clear();
-        for (const std::string &dep : file.result.includes)
-            context.includes.push_back(headerStem(dep) + ".hpp");
-        const std::string modelHeader = stem + ".hpp";
-        if (!file.result.schemas.empty())
+        void generate(const ts_codegen::ProgramFile &file)
         {
-            const fs::path outPath = outDir / modelHeader;
-            write(outPath, ts_codegen::generateHeader(file.result.schemas, relStr, context));
-            write(outDir / (stem + ".bridging.hpp"), ts_codegen::generateBridgingHeader(file.result.schemas, modelHeader, relStr, context));
-            std::cout << "generated " << displayPath(outPath, repoRoot) << " from " << relStr << " ("
-                      << file.result.schemas.size() << " types)\n";
+            const std::string relStr = displayPath(file.path, repoRoot_);
+            const std::vector<std::string> errors = errorsOf(file, relStr);
+            if (errors.empty() && file.result.schemas.empty() && file.result.modules.empty())
+                return; // e.g. an index.ts that only re-exports
+            if (!errors.empty())
+            {
+                // Refuse to write a header we know is wrong or won't compile.
+                for (const std::string &error : errors)
+                    std::cerr << relStr << ": error: " << error << '\n';
+                ++failures_;
+                return;
+            }
+            const std::string stamp = stampFor(file);
+            const std::string stem = headerStem(file.path);
+            context_.includes.clear();
+            for (const std::string &dep : file.result.includes)
+                context_.includes.push_back(headerStem(dep) + ".hpp");
+            if (!file.result.schemas.empty())
+                writeModels(file, stem, relStr, stamp);
+            for (const ts_codegen::ModuleSchema &module : file.result.modules)
+                writeModule(file, module, stem, relStr, stamp);
+        }
+
+        // Files generated from all inputs together; returns the exit code.
+        int finish()
+        {
+            if (!cxxModules_.empty() && failures_ == 0)
+                writeIfChanged(o_.nativeOut / "ts_codegen_modules.h", ts_codegen::generateModuleRegistry(cxxModules_));
+            if (!o_.kotlinOut.empty() && failures_ == 0)
+            {
+                writeIfChanged(o_.kotlinOut / "TsCodegen.kt", ts_codegen::generateKotlinRuntime(o_.kotlin));
+                writeIfChanged(o_.kotlinOut / "TsCodegenRN.kt", ts_codegen::generateKotlinRnRuntime(o_.kotlin));
+            }
+            if (!o_.swiftOut.empty() && failures_ == 0)
+                writeIfChanged(o_.swiftOut / (o_.swift.prefix + "TsCodegen.swift"), ts_codegen::generateSwiftRuntime(o_.swift));
+            if (failures_ != 0)
+                std::cerr << failures_ << " file(s) failed; no header written for them\n";
+            return failures_ == 0 ? 0 : 1;
+        }
+
+    private:
+        const Options &o_;
+        const fs::path repoRoot_;
+        std::map<std::string, const ts_codegen::ProgramFile *> byPath_;
+        std::map<std::string, const ts_codegen::ModelSchema *> allTypes_;
+        ts_codegen::HeaderContext context_;
+        std::map<std::string, std::string> stemOwner_; // header stem -> the file that generates it
+        std::vector<ts_codegen::ModuleSchema> cxxModules_;
+        int failures_ = 0;
+
+        // The parser's errors plus what only the CLI can know.
+        std::vector<std::string> errorsOf(const ts_codegen::ProgramFile &file, const std::string &relStr)
+        {
+            std::vector<std::string> errors = file.result.errors;
+            const std::string stem = headerStem(file.path);
+            if (const auto [it, inserted] = stemOwner_.emplace(stem, relStr); !inserted)
+                errors.push_back("generates " + stem + ".hpp, like " + it->second + " (rename one of the files)");
+            if (!file.result.modules.empty() && (o_.specOut.empty() || o_.wrapperOut.empty()))
+                errors.push_back("declares a TurboModule spec: pass --rn-spec-out and --rn-wrapper-out");
+            if (errors.empty() && file.result.schemas.empty() && file.result.modules.empty() && isEntry(file))
+                errors.push_back("no supported models");
+            return errors;
+        }
+
+        bool isEntry(const ts_codegen::ProgramFile &file) const
+        {
+            return std::find_if(o_.inputs.begin(), o_.inputs.end(), [&](const std::string &in)
+                                { return fs::path(in).lexically_normal() == fs::path(file.path).lexically_normal(); }) != o_.inputs.end();
+        }
+
+        // Source checksum: the file plus everything it imports, transitively,
+        // imports in sorted order after the file itself.
+        std::string stampFor(const ts_codegen::ProgramFile &entry) const
+        {
+            std::vector<std::string> seen = {entry.path};
+            for (std::size_t i = 0; i < seen.size(); ++i)
+                if (const auto it = byPath_.find(seen[i]); it != byPath_.end())
+                    for (const std::string &dep : it->second->result.imports)
+                        if (std::find(seen.begin(), seen.end(), dep) == seen.end())
+                            seen.push_back(dep);
+            std::sort(seen.begin() + 1, seen.end());
+            std::vector<ts_codegen::StampSource> sources;
+            for (const std::string &path : seen)
+                sources.push_back({displayPath(path, repoRoot_), readFile(path).value_or("")});
+            return ts_codegen::stampLine(sources);
+        }
+
+        static void write(const fs::path &path, const std::string &content, const std::string &stamp)
+        {
+            writeIfChanged(path, ts_codegen::insertStamp(content, stamp));
+        }
+
+        // <stem>.hpp, <stem>.bridging.hpp, and the Kotlin / Swift models.
+        void writeModels(const ts_codegen::ProgramFile &file, const std::string &stem, const std::string &relStr,
+                         const std::string &stamp)
+        {
+            const std::vector<ts_codegen::ModelSchema> &schemas = file.result.schemas;
+            const std::string modelHeader = stem + ".hpp";
+            const fs::path outPath = o_.out / modelHeader;
+            write(outPath, ts_codegen::generateHeader(schemas, relStr, context_), stamp);
+            write(o_.out / (stem + ".bridging.hpp"), ts_codegen::generateBridgingHeader(schemas, modelHeader, relStr, context_), stamp);
+            std::cout << "generated " << displayPath(outPath, repoRoot_) << " from " << relStr << " ("
+                      << schemas.size() << " types)\n";
             const std::string platformStem = ts_codegen::platformFileStem(file.path);
-            if (!kotlinOut.empty())
-                write(kotlinOut / (platformStem + ".kt"),
-                               ts_codegen::generateKotlinModels(file.result.schemas, context.lookup, kotlin, relStr));
-            if (!swiftOut.empty())
-                write(swiftOut / (swift.prefix + platformStem + ".swift"),
-                               ts_codegen::generateSwiftModels(file.result.schemas, context.lookup, swift, relStr));
+            if (!o_.kotlinOut.empty())
+                write(o_.kotlinOut / (platformStem + ".kt"),
+                      ts_codegen::generateKotlinModels(schemas, context_.lookup, o_.kotlin, relStr), stamp);
+            if (!o_.swiftOut.empty())
+                write(o_.swiftOut / (o_.swift.prefix + platformStem + ".swift"),
+                      ts_codegen::generateSwiftModels(schemas, context_.lookup, o_.swift, relStr), stamp);
         }
 
-        for (const ts_codegen::ModuleSchema &module : file.result.modules)
+        // A TurboModule spec: the loose spec and typed wrapper (TS), then a C++
+        // base class and iOS provider, or Kotlin / Swift adapters for a
+        // platform module.
+        void writeModule(const ts_codegen::ProgramFile &file, const ts_codegen::ModuleSchema &module, const std::string &stem,
+                         const std::string &relStr, const std::string &stamp)
         {
             // the bridging headers this module's types need (its own file's first)
             std::vector<std::string> bridging;
@@ -365,50 +431,60 @@ int main(int argc, char **argv)
             for (const std::string &dep : file.result.includes)
                 bridging.push_back(headerStem(dep) + ".bridging.hpp");
             const std::string name = ts_codegen::moduleBaseName(module);
-            auto importPath = [](const fs::path &from, const fs::path &to)
+            const auto importPath = [](const fs::path &from, const fs::path &to)
             {
                 const std::string rel = ts_codegen::stripTsExtension(
                     fs::relative(to, fs::absolute(from).lexically_normal()).generic_string());
                 return rel.rfind("../", 0) == 0 ? rel : "./" + rel;
             };
-            const fs::path wrapperDir = fs::absolute(wrapperOut).lexically_normal();
-            write(specOut / (module.name + ".ts"), ts_codegen::generateLooseSpecTs(module, context.lookup, relStr));
-            write(wrapperOut / (name + ".ts"), ts_codegen::generateTypedWrapperTs(module, importPath(wrapperDir, fs::absolute(specOut / module.name)),
-                                                       importPath(wrapperDir, fs::absolute(file.path)), relStr));
-            const bool platform = std::find(platformModules.begin(), platformModules.end(), module.name) != platformModules.end();
+            const fs::path wrapperDir = fs::absolute(o_.wrapperOut).lexically_normal();
+            write(o_.specOut / (module.name + ".ts"), ts_codegen::generateLooseSpecTs(module, context_.lookup, relStr), stamp);
+            write(o_.wrapperOut / (name + ".ts"),
+                  ts_codegen::generateTypedWrapperTs(module, importPath(wrapperDir, fs::absolute(o_.specOut / module.name)),
+                                                     importPath(wrapperDir, fs::absolute(file.path)), relStr),
+                  stamp);
+            const bool platform = std::find(o_.platformModules.begin(), o_.platformModules.end(), module.name) != o_.platformModules.end();
             if (platform)
             {
                 // Kotlin / Swift module: typed adapters instead of a C++ base class
-                if (!kotlinOut.empty())
-                    write(kotlinOut / (module.name + "Typed.kt"),
-                                   ts_codegen::generateKotlinModule(module, context.lookup, kotlin, relStr));
-                if (!swiftOut.empty())
-                    write(swiftOut / (swift.prefix + module.name + "Typed.swift"),
-                                   ts_codegen::generateSwiftModule(module, context.lookup, swift, relStr));
-                if (kotlinOut.empty() && swiftOut.empty())
+                if (!o_.kotlinOut.empty())
+                    write(o_.kotlinOut / (module.name + "Typed.kt"),
+                          ts_codegen::generateKotlinModule(module, context_.lookup, o_.kotlin, relStr), stamp);
+                if (!o_.swiftOut.empty())
+                    write(o_.swiftOut / (o_.swift.prefix + module.name + "Typed.swift"),
+                          ts_codegen::generateSwiftModule(module, context_.lookup, o_.swift, relStr), stamp);
+                if (o_.kotlinOut.empty() && o_.swiftOut.empty())
                     std::cerr << relStr << ": warning: " << module.name
                               << " is a platform module but neither --kotlin-out nor --swift-out is set\n";
             }
             else
             {
-                write(nativeOut / (module.name + ".typed.h"), ts_codegen::generateTypedModuleBase(module, rnSpecHeader, bridging, relStr));
-                write(nativeOut / (module.name + "Provider.mm"), ts_codegen::generateModuleProviderMm(module));
-                modules.push_back(module);
+                write(o_.nativeOut / (module.name + ".typed.h"),
+                      ts_codegen::generateTypedModuleBase(module, o_.rnSpecHeader, bridging, relStr), stamp);
+                write(o_.nativeOut / (module.name + "Provider.mm"), ts_codegen::generateModuleProviderMm(module), stamp);
+                cxxModules_.push_back(module);
             }
             std::cout << "generated " << (platform ? "platform " : "") << "TurboModule " << module.name << " from " << relStr
                       << " (" << module.methods.size() << " methods)\n";
         }
-    }
-    if (!modules.empty() && failures == 0)
-        writeIfChanged(nativeOut / "ts_codegen_modules.h", ts_codegen::generateModuleRegistry(modules));
-    if (!kotlinOut.empty() && failures == 0)
-    {
-        writeIfChanged(kotlinOut / "TsCodegen.kt", ts_codegen::generateKotlinRuntime(kotlin));
-        writeIfChanged(kotlinOut / "TsCodegenRN.kt", ts_codegen::generateKotlinRnRuntime(kotlin));
-    }
-    if (!swiftOut.empty() && failures == 0)
-        writeIfChanged(swiftOut / (swift.prefix + "TsCodegen.swift"), ts_codegen::generateSwiftRuntime(swift));
-    if (failures != 0)
-        std::cerr << failures << " file(s) failed; no header written for them\n";
-    return failures == 0 ? 0 : 1;
+    };
+
+} // namespace
+
+int main(int argc, char **argv)
+{
+    Options o;
+    if (const std::optional<int> exitCode = parseArgs(argc, argv, o))
+        return *exitCode;
+    const fs::path repoRoot = findRepoRoot(o.root);
+    if (const std::optional<int> exitCode = applyDefaults(o, repoRoot))
+        return *exitCode;
+    if (!createOutputDirs(o))
+        return 1;
+
+    const std::vector<ts_codegen::ProgramFile> program = ts_codegen::parseProgram(o.inputs, readFile);
+    Generator generator(o, repoRoot, program);
+    for (const ts_codegen::ProgramFile &file : program)
+        generator.generate(file);
+    return generator.finish();
 }
