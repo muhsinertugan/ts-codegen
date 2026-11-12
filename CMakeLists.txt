@@ -76,6 +76,13 @@ add_library(ts_codegen_lib STATIC
   cpp/src/generator/parser.cpp
   cpp/src/generator/ts_parser.cpp
   cpp/src/generator/lowering.cpp
+  cpp/src/generator/lowering_resolve.cpp
+  cpp/src/generator/lowering_literals.cpp
+  cpp/src/generator/lowering_shapes.cpp
+  cpp/src/generator/lowering_types.cpp
+  cpp/src/generator/lowering_modules.cpp
+  cpp/src/generator/lowering_decls.cpp
+  cpp/src/generator/lowering_order.cpp
   cpp/src/generator/type_utils.cpp
   cpp/src/generator/emitter.cpp
   cpp/src/generator/bridging_emitter.cpp
