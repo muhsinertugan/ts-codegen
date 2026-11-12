@@ -33,6 +33,17 @@ else()
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+# Memory safety: `cmake -DMODELS_SANITIZERS=address,undefined` builds
+# everything (generator, generated headers, tests) with those sanitizers.
+# Note: Apple clang 17 on macOS 26.5 hangs at startup in ASan's own init (even
+# for an empty main), so on that setup use `undefined` locally and run
+# `address` on Linux.
+set(MODELS_SANITIZERS "" CACHE STRING "Comma-separated -fsanitize= list, e.g. address,undefined")
+if(MODELS_SANITIZERS AND NOT MSVC)
+  add_compile_options(-fsanitize=${MODELS_SANITIZERS} -fno-omit-frame-pointer -fno-sanitize-recover=all)
+  add_link_options(-fsanitize=${MODELS_SANITIZERS})
+endif()
+
 # --- Foundation library (the C++17 learning surface) ------------------------
 add_library(foundation INTERFACE)
 target_include_directories(foundation INTERFACE
@@ -58,18 +69,49 @@ target_link_libraries(foundation INTERFACE nlohmann_json::nlohmann_json)
 # reserves the bare target name "codegen" (policy CMP0171).
 add_library(codegen_lib STATIC
   cpp/src/generator/parser.cpp
-  cpp/src/generator/emitter.cpp)
+  cpp/src/generator/ts_parser.cpp
+  cpp/src/generator/lowering.cpp
+  cpp/src/generator/type_utils.cpp
+  cpp/src/generator/emitter.cpp
+  cpp/src/generator/bridging_emitter.cpp
+  cpp/src/generator/module_emitter.cpp
+  cpp/src/generator/kotlin_emitter.cpp
+  cpp/src/generator/swift_emitter.cpp
+  cpp/src/generator/source_stamp.cpp)
 target_include_directories(codegen_lib PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
 target_compile_features(codegen_lib PUBLIC cxx_std_17)
-# Absolute repo root so the CLI and tests can locate ts/src/models and the
-# canonical cpp/include/models headers regardless of the working directory.
+# Absolute repo root, so the tests and (by default) the CLI find ts/src/models
+# from any working directory. The CLI only uses it while that checkout still
+# exists; see findRepoRoot in cpp/src/main.cpp.
 target_compile_definitions(codegen_lib PUBLIC
   CODEGEN_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 
 add_executable(codegen_cli cpp/src/main.cpp)
 target_link_libraries(codegen_cli PRIVATE codegen_lib)
 set_target_properties(codegen_cli PROPERTIES OUTPUT_NAME codegen_cli)
+
+# --- Generated model headers (the only copy; nothing hand-written) ----------
+# Regenerated whenever a model .ts file or the generator itself changes, so a
+# header can never be stale relative to its TS source. Consumers include them
+# as "generated/models/<name>.hpp". The directory is wiped first so a deleted
+# .ts file can't leave an orphaned header behind.
+file(GLOB MODEL_TS_SOURCES CONFIGURE_DEPENDS
+  "${CMAKE_CURRENT_SOURCE_DIR}/ts/src/models/*.ts")
+set(GENERATED_MODELS_DIR "${CMAKE_BINARY_DIR}/generated/models")
+set(GENERATED_MODELS_STAMP "${CMAKE_BINARY_DIR}/generated/models.stamp")
+add_custom_command(
+  OUTPUT "${GENERATED_MODELS_STAMP}"
+  COMMAND ${CMAKE_COMMAND} -E rm -rf "${GENERATED_MODELS_DIR}"
+  COMMAND codegen_cli --out "${GENERATED_MODELS_DIR}"
+  COMMAND ${CMAKE_COMMAND} -E touch "${GENERATED_MODELS_STAMP}"
+  DEPENDS codegen_cli ${MODEL_TS_SOURCES}
+  COMMENT "Generating C++ model headers from ts/src/models"
+  VERBATIM)
+add_custom_target(generate_models DEPENDS "${GENERATED_MODELS_STAMP}")
+
+target_include_directories(foundation INTERFACE "${CMAKE_BINARY_DIR}")
+add_dependencies(foundation generate_models)
 
 # --- Tests ------------------------------------------------------------------
 enable_testing()

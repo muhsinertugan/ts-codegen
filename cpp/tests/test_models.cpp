@@ -3,9 +3,9 @@
 #include <optional>
 #include <type_traits>
 
-#include "models/api_response.hpp"
-#include "models/app_config.hpp"
-#include "models/user_profile.hpp"
+#include "generated/models/api_response.hpp"
+#include "generated/models/app_config.hpp"
+#include "generated/models/user_profile.hpp"
 
 // Static checks: the TS subset maps to the exact C++ types in the contract.
 static_assert(std::is_same_v<decltype(models::UserProfile::age), double>,
@@ -47,7 +47,7 @@ TEST(Models, ApiResponseOptionalError)
 TEST(Models, AppConfigOptionalTuning)
 {
     models::AppConfig c;
-    c.appName = "Sisal";
+    c.appName = "Acme";
     c.buildNumber = 2026;
     c.flags.darkMode = true;
     c.supportedLocales = {"tr-TR", "en-US"};
