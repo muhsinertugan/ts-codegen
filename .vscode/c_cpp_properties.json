@@ -3,7 +3,8 @@
     {
       "name": "Mac",
       "includePath": [
-        "${workspaceFolder}/cpp/include"
+        "${workspaceFolder}/cpp/include",
+        "${workspaceFolder}/build"
       ],
       "defines": [
         "CODEGEN_REPO_ROOT=\"${workspaceFolder}\""
