@@ -113,12 +113,13 @@ these and runs from anywhere.
 | TypeScript | C++ |
 |---|---|
 | `string` / `number` / `boolean` | `std::string` / `double` / `bool` |
-| `interface`, object type alias, inline `{ ... }`, `A & B`, `extends`, `Partial` / `Required` / `Readonly` / `Pick` / `Omit`, mapped types, `T["k"]` | `struct` (synthesized where needed) |
+| `interface`, object type alias, inline `{ ... }`, `A & B`, `extends`, `Partial` / `Required` / `Readonly` / `Pick` / `Omit`, mapped types (with key remapping: `` [K in keyof T as `get${Capitalize<string & K>}`] ``, `as Exclude<K, "id">`), `T["k"]` | `struct` (synthesized where needed) |
 | `enum`, `const enum` (including computed members: `1 << 2`, `A \| B`, string concatenation) | `enum class` with the TS wire values |
 | `"a" \| "b"`, `1 \| 2`, `` `${A}-${B}` ``, `keyof T`, `(typeof X)[keyof typeof X]`, `(typeof ARR)[number]`, `Exclude` / `Extract` / `Uppercase` ... | `enum class` |
 | `kind: "circle"` (a single literal) | `static constexpr` constant, written and checked on the wire |
 | `T[]`, `Array<T>`, `readonly T[]`, `ReadonlyArray<T>`, `T[][]` | `std::vector<...>`, nested to any depth |
 | `[A, B]`, `[x: A, y: B]` | `support::Tuple<A, B>` |
+| `[A, B?]` (may end early; a missing or `null` element is empty), `[A, ...B[]]` | `support::Tuple<A, support::Opt<B>>`, `support::Tuple<A, support::Rest<B>>` |
 | `Record<K, V>`, `{ [k: string]: V }` (K string, number, enum or literals) | `std::unordered_map` / `std::map` |
 | `x?: T`, `T \| undefined` | `std::optional<T>`, omitted when empty |
 | `T \| null` | `std::optional<T>`, sent as `null` |
@@ -126,6 +127,7 @@ these and runs from anywhere.
 | `interface Page<T>`, `type Pair<A, B = string> = {...}` | class templates (`Page<Product>`) |
 | `type Maybe<T> = T \| null` and other generic aliases | expanded where used |
 | `type ID = string`, `string & { __brand: "Id" }` | `using ID = std::string;` |
+| `number & { __brand: "int32" }`, `number & { __brand: "int64" }` | `support::Int32` / `support::Int64`: whole numbers, checked on the wire (`1.5` or `2^40` is an error); int64 is limited to ±(2⁵³−1), what a JS number holds exactly |
 | a type that contains itself (`parent?: Node`) | `support::Box<T>` where needed |
 | `unknown` / `any` / `object` | `nlohmann::json` |
 | `import { A as B } from "./x"`, `import * as M`, re-exports | `#include "x.hpp"` |
@@ -135,8 +137,8 @@ Field names that aren't C++ identifiers (`"content-type"`, `class`) become
 
 **Refused, with a reason and a fix:** functions and methods (callbacks belong
 in a TurboModule spec), `Date`, `Map` / `Set`, `Promise`, `bigint`, classes,
-conditional types, mapped types with `as`, optional or rest tuple elements,
-unions whose members look the same on the wire (`string[] | number[]`, two
+conditional types, an `as` clause that doesn't evaluate to string literals, a
+rest tuple element that isn't last, unions whose members look the same on the wire (`string[] | number[]`, two
 string enums), object unions without a literal discriminant, recursive
 aliases (`type J = string | J[]`; use an interface or `unknown`), and types
 imported from packages.

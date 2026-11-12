@@ -165,8 +165,44 @@ What a method in a typed spec can use:
   object.
 - **Callbacks:** `(a: A, ...) => void` becomes `AsyncCallback<A, ...>`, which
   can be called from any thread.
-- **Promises:** `Promise<T>` becomes `AsyncPromise<T>`.
+- **Promises:** `Promise<T>` becomes `AsyncPromise<T>`. `Promise<void>`
+  becomes `AsyncPromise<std::nullptr_t>`: call `resolve(nullptr)` (React Native
+  0.80's `AsyncPromise` needs a value type), and JS receives `null`.
 - **Optional values:** `x?: T` and `T | null` become `std::optional`.
+- **Optional methods:** `name?(...)` (or `name?: (...) => R`). The module may
+  leave one out: the typed base has a default, which does nothing for a void
+  method, rejects a promise with "not implemented", and throws that error to
+  JS for a method that returns a value.
+
+### Events
+
+A spec can declare events, which native code sends to every JS listener:
+
+```ts
+import type {CodegenTypes, TurboModule} from 'react-native';
+
+export interface Spec extends TurboModule {
+  saveSession(session: Session): Promise<void>;
+  readonly onSessionSaved: CodegenTypes.EventEmitter<Session>;
+  readonly onSignedOut: CodegenTypes.EventEmitter<void>;
+}
+```
+
+JS subscribes through the typed module: `const sub = TypeConf.onSessionSaved(s => ...)`,
+then `sub.remove()`. The value follows the same rule as a parameter (one kind of
+JS value), and can't be `null` (React Native's rule).
+
+- **C++:** the typed base has `emitOnSessionSaved(models::Session value)`, which the
+  compiler checks, and React Native's `emitOnSignedOut()`. Both can be called
+  from any thread.
+- **Kotlin:** `emitOnSessionSavedTyped(session)` sends a typed value. The module
+  implements one hook per event with React Native's protected emitter:
+  `override fun emitOnSessionSavedRaw(value: ReadableMap) = emitOnSessionSaved(value)`.
+  An event without a value is sent with React Native's `emitOnSignedOut()`.
+- **Swift:** the implementation gets `events` (declare `public var events: NativeXEvents!`)
+  and calls `events.onSessionSaved(session)`. The Objective-C++ module derives from
+  React Native's `NativeXSpecBase`, declares `NativeXEventEmitting` (the base class
+  already implements it), and creates the bridge with `initWithImpl:events:self`.
 
 From the same spec, the generator writes the loose spec React Native's codegen
 reads (`specs/NativeTypeConf.ts`, typed with `Object` where yours has a model)
@@ -291,17 +327,21 @@ public final class LobbyModuleImpl: NSObject, NativeLobbyTyped {
 | TypeScript | Kotlin | Swift |
 |---|---|---|
 | `string`, `number`, `boolean` | `String`, `Double`, `Boolean` | `String`, `Double`, `Bool` |
+| `number & { __brand: "int32" }` / `"int64"` | `Int` / `Long`, checked on the wire | `Int32` / `Int64`, checked on the wire |
 | interface or object type (including `Partial`, `Pick`, `Omit`, `&`, mapped types) | `data class` | `struct` (Equatable) |
 | `x?: T` / `T \| null` | `T? = null` / `T?` | `T? = nil` / `T?` |
 | string-literal union, `enum`, `keyof T` | `sealed class` with a `data object` per value, plus `Unknown(raw)` | `enum` with a case per value, plus `.unknown(raw)` |
 | `{ kind: "a"; ... } \| { kind: "b"; ... }`, `string \| number`, ... | `sealed interface` with one case per member | `enum` with associated values |
 | `T[]`, `Record<K, V>`, `[A, B]` | `List<T>`, `Map<K, V>`, `Tuple2<A, B>` | `[T]`, `[K: V]`, `Tuple2<A, B>` |
+| `[A, B?]`, `[A, ...B[]]` | `Tuple2<A, B?>`, `Tuple2<A, List<B>>` | `Tuple2<A, B?>`, `Tuple2<A, [B]>` |
 | generic `Page<T>` | `Page<T>` | `Page<T>` |
 | a type that contains itself | as written | `Box<T>` on the recursive field |
 | template literal | `String` | `String` |
 | `unknown` | `Any?` | `JSONValue` |
 | callback `(a: A) => void` | `(A) -> Unit`, callable from any thread, at most once | `@escaping (A) -> Void`, the same |
 | `Promise<T>` | `TypedPromise<T>` | `TypedPromise<T>` |
+| `Promise<void>` | `TypedPromise<Unit>`, `promise.resolve()` | `TypedPromise<Void>`, `promise.resolve()` |
+| optional method `m?(...)` | a default in the interface (no-op, rejected promise, or an exception) | a default in a protocol extension (the same) |
 
 Set `swift.prefix` (for example `"App"`) when generated Swift names could
 clash with the app's or a library's own types.
