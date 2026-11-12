@@ -21,7 +21,7 @@
 #include <map>
 #include <set>
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -433,4 +433,4 @@ namespace codegen_cli
         return out;
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

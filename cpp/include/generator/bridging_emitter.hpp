@@ -18,7 +18,7 @@
 #include "generator/emitter.hpp"
 #include "generator/schema.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     // `modelHeader` is the file name of the matching model header (e.g.
@@ -29,4 +29,4 @@ namespace codegen_cli
                                        const std::string &source = "TypeScript models",
                                        const HeaderContext &context = {});
 
-} // namespace codegen_cli
+} // namespace ts_codegen

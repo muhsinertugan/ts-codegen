@@ -10,7 +10,7 @@
 
 #include "generator/schema.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     // Finds a schema by name (this file's or an imported one); nullptr if unknown.
@@ -76,4 +76,4 @@ namespace codegen_cli
     // "dir/user-profile.ts" -> "dir/user-profile" (also .tsx and .d.ts).
     std::string stripTsExtension(const std::string &path);
 
-} // namespace codegen_cli
+} // namespace ts_codegen

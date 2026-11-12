@@ -5,7 +5,7 @@
 
 #include <cstddef>
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -15,7 +15,7 @@ namespace codegen_cli
 
         std::string banner(const std::string &comment, const std::string &source)
         {
-            return comment + " AUTO-GENERATED from " + source + " by codegen_cli - do not edit by hand.\n";
+            return comment + " AUTO-GENERATED from " + source + " by ts-codegen - do not edit by hand.\n";
         }
 
         std::string looseOf(const TypeRef &t, const SchemaLookup &lookup)
@@ -221,12 +221,12 @@ namespace codegen_cli
     std::string generateModuleRegistry(const std::vector<ModuleSchema> &modules)
     {
         std::string out = "#pragma once\n" + banner("//", "the TurboModule specs") +
-                          "// Android: call typedNativeModuleProvider from OnLoad.cpp's cxxModuleProvider.\n"
+                          "// Android: call tsCodegenModuleProvider from OnLoad.cpp's cxxModuleProvider.\n"
                           "#include <memory>\n#include <string>\n\n#include <ReactCommon/TurboModule.h>\n\n";
         for (const ModuleSchema &m : modules)
             out += "#include \"" + moduleBaseName(m) + "Module.h\"\n";
         out += "\nnamespace facebook::react\n{\n\n" + IND1 +
-               "inline std::shared_ptr<TurboModule> typedNativeModuleProvider(const std::string &name,\n" + IND1 +
+               "inline std::shared_ptr<TurboModule> tsCodegenModuleProvider(const std::string &name,\n" + IND1 +
                "                                                              const std::shared_ptr<CallInvoker> &jsInvoker)\n" +
                IND1 + "{\n";
         for (const ModuleSchema &m : modules)
@@ -236,4 +236,4 @@ namespace codegen_cli
         return out;
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

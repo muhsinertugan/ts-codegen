@@ -30,7 +30,7 @@
 
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -2466,4 +2466,4 @@ namespace codegen_cli
         return Lowerer(files, resolveModule).run();
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

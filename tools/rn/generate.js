@@ -1,18 +1,18 @@
 #!/usr/bin/env node
 // ===========================================================================
-// typed-native generator for a React Native app or library.
+// ts-codegen generator for a React Native app or library.
 //
-//   typed-native <app root>            regenerate (only changed files are written)
-//   typed-native <app root> --watch    regenerate whenever a model, spec or the
+//   ts-codegen <app root>            regenerate (only changed files are written)
+//   ts-codegen <app root> --watch    regenerate whenever a model, spec or the
 //                                      generator changes (watch.js, chokidar)
-//   typed-native <app root> --verify   fast sync check: exit 1 if a generated file's
+//   ts-codegen <app root> --verify   fast sync check: exit 1 if a generated file's
 //                                      TS sources changed since it was generated
 //                                      (source checksums; builds and generates nothing)
-//   typed-native <app root> --check    full CI drift check: regenerate into a copy and
+//   ts-codegen <app root> --check    full CI drift check: regenerate into a copy and
 //                                      exit 1 if anything is missing, stale or edited
-//   (typed-native is this file: the package's bin, or `node tools/rn/generate.js`)
+//   (ts-codegen is this file: the package's bin, or `node tools/rn/generate.js`)
 //
-// Reads `typedNative` from the app's package.json (all keys optional):
+// Reads `tsCodegen` from the app's package.json (all keys optional):
 //   models     dir of TS model files            (default "src/native-models")
 //   specs      dir of typed TurboModule specs   (default "typed-specs")
 //   wrappers   dir for the typed TS modules     (default "src/turbo")
@@ -23,16 +23,16 @@
 //   platformModules  { "<Native...>": "<ObjC module class>" }: specs implemented in
 //              Kotlin/Swift (they get a Kotlin interface + Swift protocol/bridge
 //              instead of a C++ base class)
-// and runs codegen_cli on every .ts file in `models` and `specs`, producing:
+// and runs ts-codegen on every .ts file in `models` and `specs`, producing:
 //   <native>/models/      <model>.hpp + <model>.bridging.hpp
-//   <native>/modules/     <Native...>.typed.h, <Native...>Provider.mm, typed_modules.h (C++ modules)
+//   <native>/modules/     <Native...>.typed.h, <Native...>Provider.mm, ts_codegen_modules.h (C++ modules)
 //   <native>/{json,support,bridging}/ + <native>/../third_party/nlohmann  runtime headers
 //   <kotlin.out>/, <swift.out>/   Kotlin / Swift models, runtime, platform module adapters
 //   codegenConfig.jsSrcsDir/<Native...>.ts   the loose specs RN's codegen reads
 //   <wrappers>/<Name>.ts                     the typed modules for app code
 // and makes sure codegenConfig.ios.modulesProvider lists every module.
 //
-// Gradle (typed-native.gradle) and CocoaPods (typed_native.rb) run this
+// Gradle (ts-codegen.gradle) and CocoaPods (ts_codegen.rb) run this
 // automatically before React Native's own codegen.
 // ===========================================================================
 'use strict';
@@ -41,24 +41,24 @@ const os = require('os');
 const path = require('path');
 const {execFileSync} = require('child_process');
 
-const GENERATED_MARK = 'by codegen_cli';
+const GENERATED_MARK = 'by ts-codegen';
 const perfRoot = path.resolve(__dirname, '..', '..');
 const args = process.argv.slice(2);
 const check = args.includes('--check');
 const appRoot = path.resolve(args.find(a => !a.startsWith('--')) || process.cwd());
 
 // Thrown for expected failures (bad config, generator errors already printed
-// by codegen_cli); the CLI prints the message and exits 1, the watcher keeps going.
-class TypedNativeError extends Error {}
+// by ts-codegen); the CLI prints the message and exits 1, the watcher keeps going.
+class TsCodegenError extends Error {}
 function fail(message) {
-  throw new TypedNativeError(message);
+  throw new TsCodegenError(message);
 }
 
 function readPackage(root) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
   if (!pkg.codegenConfig || !pkg.codegenConfig.name || !pkg.codegenConfig.jsSrcsDir)
     fail('package.json needs codegenConfig.name and codegenConfig.jsSrcsDir (React Native codegen)');
-  const t = pkg.typedNative || {};
+  const t = pkg.tsCodegen || {};
   const cfg = {
     models: 'src/native-models',
     specs: 'typed-specs',
@@ -127,16 +127,16 @@ function copyExternalModels(root, cfg) {
 }
 
 function buildCodegen() {
-  // TYPED_NATIVE_BUILD_DIR: use an existing CMake build of this repo (ctest, CI)
-  const buildDir = process.env.TYPED_NATIVE_BUILD_DIR || path.join(perfRoot, 'build');
+  // TS_CODEGEN_BUILD_DIR: use an existing CMake build of this repo (ctest, CI)
+  const buildDir = process.env.TS_CODEGEN_BUILD_DIR || path.join(perfRoot, 'build');
   const run = (cmd, a) => {
     try {
       execFileSync(cmd, a, {stdio: ['ignore', 'pipe', 'inherit']});
     } catch {
-      fail(`building codegen_cli failed (${cmd} ${a.join(' ')}; see errors above)`);
+      fail(`building ts-codegen failed (${cmd} ${a.join(' ')}; see errors above)`);
     }
   };
-  const codegen = path.join(buildDir, 'codegen_cli');
+  const codegen = path.join(buildDir, 'ts-codegen');
   // Skip CMake when the binary is newer than its sources: even a no-op
   // `cmake --build` starts dozens of processes, which can take a minute on a
   // busy machine and runs on every app build.
@@ -146,7 +146,7 @@ function buildCodegen() {
   const mtime = f => fs.statSync(f).mtimeMs;
   if (fs.existsSync(codegen) && sources.every(f => mtime(f) <= mtime(codegen))) return {codegen, buildDir};
   if (!fs.existsSync(path.join(buildDir, 'CMakeCache.txt'))) run('cmake', ['-S', perfRoot, '-B', buildDir]);
-  run('cmake', ['--build', buildDir, '--target', 'codegen_cli']);
+  run('cmake', ['--build', buildDir, '--target', 'ts_codegen']);
   return {codegen, buildDir};
 }
 
@@ -157,7 +157,7 @@ function generate(root, tools) {
   const inputs = [...tsFiles(at(cfg.models)), ...tsFiles(at(cfg.specs))];
   if (inputs.length === 0) fail(`no .ts files in ${cfg.models} or ${cfg.specs}`);
 
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'typed-native-'));
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-codegen-'));
   let changed = 0;
   let modules = [];
   try {
@@ -168,7 +168,7 @@ function generate(root, tools) {
       swift: path.join(tmp, 'swift'),
     };
     // Loose specs and wrappers import each other / the typed specs by relative
-    // path, so codegen_cli writes them in place (only when changed).
+    // path, so ts-codegen writes them in place (only when changed).
     const cli = [
       '--out', out.models,
       '--rn-native-out', out.modules,
@@ -177,7 +177,7 @@ function generate(root, tools) {
       '--rn-spec-header', `${pkg.codegenConfig.name}JSI.h`,
     ];
     if (cfg.kotlin) {
-      if (!cfg.kotlin.package) fail('typedNative.kotlin needs a package');
+      if (!cfg.kotlin.package) fail('tsCodegen.kotlin needs a package');
       cli.push('--kotlin-out', out.kotlin, '--kotlin-package', cfg.kotlin.package);
     }
     if (cfg.swift) cli.push('--swift-out', out.swift, '--swift-prefix', cfg.swift.prefix);
@@ -246,7 +246,7 @@ function generate(root, tools) {
 // --check: generate into a mirror of the app and compare with what's there.
 function checkDrift(tools, root = appRoot) {
   const {pkg, cfg} = readPackage(root);
-  const mirror = fs.mkdtempSync(path.join(os.tmpdir(), 'typed-native-check-'));
+  const mirror = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-codegen-check-'));
   const problems = [];
   try {
     // model copies kept outside the app must be current too
@@ -291,14 +291,14 @@ function checkDrift(tools, root = appRoot) {
 }
 
 // ---------------------------------------------------------------------------
-// Source checksums (Phase 6). codegen_cli stamps every file it generates from
+// Source checksums (Phase 6). ts-codegen stamps every file it generates from
 // TypeScript with
-//   // typed-native-sources: fnv1a64=<hash> <source>|<import>|...
+//   // ts-codegen-sources: fnv1a64=<hash> <source>|<import>|...
 // (see cpp/include/generator/source_stamp.hpp). Re-hashing the listed sources
 // tells whether the file is out of date without building or running the
 // generator, so this is fast enough for a pre-commit hook or a watcher start.
 // ---------------------------------------------------------------------------
-const STAMP = /typed-native-sources: fnv1a64=([0-9a-f]{16}) (.+)$/m;
+const STAMP = /ts-codegen-sources: fnv1a64=([0-9a-f]{16}) (.+)$/m;
 
 // FNV-1a 64 over each source's bytes, each followed by a 0 byte (as in C++).
 function sourcesHash(buffers) {
@@ -333,13 +333,13 @@ function verifySources(root) {
       seen.add(file);
       const head = fs.readFileSync(file, 'utf8').slice(0, 1000);
       // only files generated from a TS file carry a stamp; the runtime and
-      // registry files ("from the codegen_cli runtime", ...) have no single source
+      // registry files ("from the ts-codegen runtime", ...) have no single source
       if (!/AUTO-GENERATED from \S+\.tsx?\b/.test(head)) continue;
       checked++;
       const rel = path.relative(root, file);
       const m = STAMP.exec(head);
       if (!m) {
-        stale.push({file: rel, reason: 'no source checksum (generated by an older codegen_cli)'});
+        stale.push({file: rel, reason: 'no source checksum (generated by an older ts-codegen)'});
         continue;
       }
       const sources = m[2].trim().split('|');
@@ -361,7 +361,7 @@ function regenerate(root) {
   return generate(root, tools);
 }
 
-module.exports = {TypedNativeError, perfRoot, readPackage, tsFiles, buildCodegen, copyExternalModels,
+module.exports = {TsCodegenError, perfRoot, readPackage, tsFiles, buildCodegen, copyExternalModels,
                   generate, regenerate, checkDrift, verifySources, sourcesHash};
 
 function main() {
@@ -373,32 +373,32 @@ function main() {
   if (args.includes('--verify')) {
     const {stale, checked} = verifySources(appRoot);
     if (stale.length) {
-      console.error(`typed-native --verify: ${stale.length} of ${checked} generated file(s) are out of sync with their TypeScript (run: npx typed-native ${shown})`);
+      console.error(`ts-codegen --verify: ${stale.length} of ${checked} generated file(s) are out of sync with their TypeScript (run: npx ts-codegen ${shown})`);
       for (const s of stale) console.error(`  ${s.file}: ${s.reason}`);
       process.exitCode = 1;
-    } else console.log(`typed-native --verify: ${checked} generated file(s) match their TypeScript sources`);
+    } else console.log(`ts-codegen --verify: ${checked} generated file(s) match their TypeScript sources`);
     return;
   }
   if (check) {
     const problems = checkDrift(buildCodegen());
     if (problems.length) {
-      console.error(`typed-native --check: generated files are out of date (run: npx typed-native ${shown})`);
+      console.error(`ts-codegen --check: generated files are out of date (run: npx ts-codegen ${shown})`);
       for (const p of problems) console.error(`  ${p}`);
       process.exitCode = 1;
-    } else console.log('typed-native --check: generated files are up to date');
+    } else console.log('ts-codegen --check: generated files are up to date');
     return;
   }
   const r = regenerate(appRoot);
-  console.log(`typed-native: ${r.inputs} inputs, ${r.changed} file(s) updated`);
-  if (r.pkgChanged) console.log('typed-native: registered module providers in package.json codegenConfig.ios.modulesProvider');
+  console.log(`ts-codegen: ${r.inputs} inputs, ${r.changed} file(s) updated`);
+  if (r.pkgChanged) console.log('ts-codegen: registered module providers in package.json codegenConfig.ios.modulesProvider');
 }
 
 if (require.main === module) {
   try {
     main();
   } catch (e) {
-    if (!(e instanceof TypedNativeError)) throw e;
-    console.error(`typed-native: ${e.message}`);
+    if (!(e instanceof TsCodegenError)) throw e;
+    console.error(`ts-codegen: ${e.message}`);
     process.exit(1);
   }
 }

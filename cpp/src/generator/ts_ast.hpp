@@ -14,7 +14,7 @@
 
 #include "generator/schema.hpp"
 
-namespace codegen_cli::ts
+namespace ts_codegen::ts
 {
 
     struct Token
@@ -184,4 +184,4 @@ namespace codegen_cli::ts
 
     TsFile parseFile(std::string path, const std::string &source);
 
-} // namespace codegen_cli::ts
+} // namespace ts_codegen::ts

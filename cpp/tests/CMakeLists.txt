@@ -25,9 +25,9 @@ set(FIXTURE_STAMP "${CMAKE_BINARY_DIR}/generated/fixtures.stamp")
 add_custom_command(
   OUTPUT "${FIXTURE_STAMP}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${GENERATED_FIXTURES_DIR}"
-  COMMAND "${CODEGEN_CLI_COMMAND}" --out "${GENERATED_FIXTURES_DIR}" ${FIXTURE_ENTRIES}
+  COMMAND "${TS_CODEGEN_COMMAND}" --out "${GENERATED_FIXTURES_DIR}" ${FIXTURE_ENTRIES}
   COMMAND ${CMAKE_COMMAND} -E touch "${FIXTURE_STAMP}"
-  DEPENDS ${CODEGEN_CLI_DEPENDS} ${FIXTURE_SOURCES}
+  DEPENDS ${TS_CODEGEN_DEPENDS} ${FIXTURE_SOURCES}
   COMMENT "Generating the test fixtures from cpp/tests/fixtures"
   VERBATIM)
 add_custom_target(generate_fixtures DEPENDS "${FIXTURE_STAMP}")
@@ -38,7 +38,7 @@ add_executable(foundation_tests
   test_json.cpp
   test_features.cpp)
 
-target_link_libraries(foundation_tests PRIVATE foundation codegen_lib GTest::gtest_main)
+target_link_libraries(foundation_tests PRIVATE foundation ts_codegen_lib GTest::gtest_main)
 target_compile_features(foundation_tests PRIVATE cxx_std_17)
 add_dependencies(foundation_tests generate_fixtures)
 
@@ -68,7 +68,7 @@ find_program(NPM_EXECUTABLE npm)
 if(RN_BRIDGING_CHECK_VERSIONS AND NOT NPM_EXECUTABLE)
   message(WARNING "npm not found: skipping the RN bridging compile check")
 elseif(RN_BRIDGING_CHECK_VERSIONS)
-  # One #include per model and fixture file, using the names codegen_cli writes.
+  # One #include per model and fixture file, using the names ts_codegen writes.
   set(_bridging_includes "")
   foreach(ts IN LISTS MODEL_TS_SOURCES FIXTURE_SOURCES)
     get_filename_component(name "${ts}" NAME)
@@ -132,20 +132,20 @@ endif()
 find_program(SWIFTC_EXECUTABLE swiftc)
 if(APPLE AND SWIFTC_EXECUTABLE AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME SwiftParity.SharedPayloads
-    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/swift/run.sh" "$<TARGET_FILE:codegen_cli>" "${CMAKE_CURRENT_BINARY_DIR}/swift-parity")
+    COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/swift/run.sh" "$<TARGET_FILE:ts_codegen>" "${CMAKE_CURRENT_BINARY_DIR}/swift-parity")
 endif()
 
 # ---------------------------------------------------------------------------
 # tools/rn (generate.js, --verify, --check, --watch) against a throwaway app.
 # Needs node and this repo's npm dependencies (chokidar): `npm install` at the
-# repo root. Uses this build's codegen_cli and nlohmann headers.
+# repo root. Uses this build's ts_codegen and nlohmann headers.
 # ---------------------------------------------------------------------------
 find_program(NODE_EXECUTABLE node)
 if(NODE_EXECUTABLE AND EXISTS "${CMAKE_SOURCE_DIR}/node_modules/chokidar" AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME ToolsRn.GenerateVerifyCheckWatch
     COMMAND "${NODE_EXECUTABLE}" --test "${CMAKE_SOURCE_DIR}/tools/rn/test/generate.test.js")
   set_tests_properties(ToolsRn.GenerateVerifyCheckWatch PROPERTIES
-    ENVIRONMENT "TYPED_NATIVE_BUILD_DIR=${CMAKE_BINARY_DIR}")
+    ENVIRONMENT "TS_CODEGEN_BUILD_DIR=${CMAKE_BINARY_DIR}")
 else()
   message(STATUS "node or node_modules/chokidar not found: skipping the tools/rn tests (run `npm install`)")
 endif()

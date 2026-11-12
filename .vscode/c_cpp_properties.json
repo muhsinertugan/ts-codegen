@@ -7,7 +7,7 @@
         "${workspaceFolder}/build"
       ],
       "defines": [
-        "CODEGEN_REPO_ROOT=\"${workspaceFolder}\""
+        "TS_CODEGEN_REPO_ROOT=\"${workspaceFolder}\""
       ],
       "compileCommands": "${workspaceFolder}/build/compile_commands.json",
       "cStandard": "c17",

@@ -3,7 +3,7 @@
 // Phase 6 — source checksums. Every file generated from a TypeScript source
 // carries one extra comment line right after its "AUTO-GENERATED from" line:
 //
-//   // typed-native-sources: fnv1a64=<16 hex digits> <source>|<import>|...
+//   // ts-codegen-sources: fnv1a64=<16 hex digits> <source>|<import>|...
 //
 // The hash covers the contents (not the paths) of the source file and every
 // file it imports, transitively, so tools/rn/generate.js --verify can tell a
@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     // FNV-1a 64-bit over raw bytes (offset basis 0xcbf29ce484222325, prime 0x100000001b3).
@@ -30,7 +30,7 @@ namespace codegen_cli
     std::string sourcesHash(const std::vector<StampSource> &sources);
 
     // The stamp line itself, without the comment marker or newline:
-    // "typed-native-sources: fnv1a64=<hash> <path>|<path>..."
+    // "ts-codegen-sources: fnv1a64=<hash> <path>|<path>..."
     std::string stampLine(const std::vector<StampSource> &sources);
 
     // Inserts "<marker> <stampLine>" after the first line containing
@@ -38,4 +38,4 @@ namespace codegen_cli
     // Content without such a line is returned unchanged.
     std::string insertStamp(const std::string &content, const std::string &line);
 
-} // namespace codegen_cli
+} // namespace ts_codegen

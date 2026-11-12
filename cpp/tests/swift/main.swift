@@ -32,7 +32,7 @@ for c in cases {
             let expected = c["roundTripAs"] ?? value
             check((out as AnyObject).isEqual(expected), name, "round trip differs: \(out)")
         }
-    } catch let e as TypedNativeError {
+    } catch let e as TsCodegenError {
         if let expected = c["error"] as? String {
             check(e.description.contains(expected), name, "got '\(e.description)', want '\(expected)'")
         } else {

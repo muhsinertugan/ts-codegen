@@ -1,8 +1,8 @@
 // ===========================================================================
 // Tests for tools/rn (generate.js, watch.js) against a throwaway app:
 //   node --test tools/rn/test          (also registered with ctest as ToolsRn)
-// They need a CMake build of this repo (codegen_cli + the fetched nlohmann
-// headers): ./build by default, or TYPED_NATIVE_BUILD_DIR.
+// They need a CMake build of this repo (ts-codegen + the fetched nlohmann
+// headers): ./build by default, or TS_CODEGEN_BUILD_DIR.
 // ===========================================================================
 'use strict';
 const assert = require('node:assert/strict');
@@ -38,11 +38,11 @@ const write = (rel, text) => {
 const read = rel => fs.readFileSync(at(rel), 'utf8');
 
 beforeEach(() => {
-  app = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'typed-native-test-')));
+  app = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ts-codegen-test-')));
   write('package.json', JSON.stringify({
     name: 'TestApp',
     codegenConfig: {name: 'AppSpecs', type: 'modules', jsSrcsDir: 'specs'},
-    typedNative: {kotlin: {package: 'com.example.typed'}, swift: {}},
+    tsCodegen: {kotlin: {package: 'com.example.typed'}, swift: {}},
   }, null, 2) + '\n');
   write('src/native-models/money.ts', MONEY);
   write('src/native-models/order.ts', ORDER);
@@ -56,7 +56,7 @@ test('generates models, the module and its registration; a second run changes no
   for (const f of [
     'native/generated/models/order.hpp', 'native/generated/models/order.bridging.hpp',
     'native/generated/models/money.hpp', 'native/generated/modules/NativeShop.typed.h',
-    'native/generated/modules/typed_modules.h', 'native/generated/json/json_support.hpp',
+    'native/generated/modules/ts_codegen_modules.h', 'native/generated/json/json_support.hpp',
     'native/third_party/nlohmann/json.hpp', 'native/generated/kotlin/Order.kt',
     'native/generated/swift/Order.swift', 'specs/NativeShop.ts', 'src/turbo/Shop.ts',
   ]) assert.ok(fs.existsSync(at(f)), `missing ${f}`);
@@ -67,9 +67,9 @@ test('generates models, the module and its registration; a second run changes no
   assert.equal(second.changed, 0);
 });
 
-test('a model the generator refuses throws a TypedNativeError (no process exit)', () => {
+test('a model the generator refuses throws a TsCodegenError (no process exit)', () => {
   write('src/native-models/order.ts', ORDER.replace('note?: string', 'note?: Date'));
-  assert.throws(() => gen.regenerate(app), gen.TypedNativeError);
+  assert.throws(() => gen.regenerate(app), gen.TsCodegenError);
 });
 
 test('sourcesHash is FNV-1a 64 over each source plus a 0 byte, like the C++ side', () => {
@@ -85,7 +85,7 @@ test('--verify: clean after generating; flags a changed source, a changed import
   assert.deepEqual(r.stale, []);
   assert.ok(r.checked >= 8, `only ${r.checked} files carry a checksum`);
   assert.match(read('native/generated/models/order.hpp'),
-               /typed-native-sources: fnv1a64=[0-9a-f]{16} src\/native-models\/order\.ts\|src\/native-models\/money\.ts/);
+               /ts-codegen-sources: fnv1a64=[0-9a-f]{16} src\/native-models\/order\.ts\|src\/native-models\/money\.ts/);
 
   // money.ts is imported by order.ts, which the spec imports: all of them are stale
   write('src/native-models/money.ts', MONEY + '// changed\n');

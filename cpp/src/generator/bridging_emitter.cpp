@@ -20,7 +20,7 @@
 #include "generator/emitter.hpp"
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -371,4 +371,4 @@ namespace codegen_cli
         return out;
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

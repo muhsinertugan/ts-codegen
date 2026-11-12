@@ -17,7 +17,7 @@
 #include "generator/platform_emitters.hpp"
 #include "platform_common.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -83,7 +83,7 @@ namespace codegen_cli
         public:
             Emitter(const SchemaLookup &lookup, std::string prefix) : lookup_(lookup), p_(std::move(prefix)) {}
 
-            std::string tn() const { return p_ + "TypedNative"; }
+            std::string tn() const { return p_ + "TsCodegen"; }
             std::string name(const std::string &n) const { return p_ + n; }
 
             std::string type(const TypeRef &t) const
@@ -429,10 +429,10 @@ namespace codegen_cli
                         if (c->tag)
                             out += I3 + "if " + tn() + ".sameValue(m[" + key + "], " + literal(*c->tag) + ") { return ." + caseName(*c) +
                                    "(" + decode(*c->type, "value", "path") + ") }\n";
-                    out += I3 + "throw " + name("TypedNativeError") + "(path: " + tn() + ".at(path, " + key + "), reason: \"unknown " +
+                    out += I3 + "throw " + name("TsCodegenError") + "(path: " + tn() + ".at(path, " + key + "), reason: \"unknown " +
                            v.name + " \\(" + tn() + ".describe(m[" + key + "]))\")\n" + I2 + "}\n";
                 }
-                out += I2 + "throw " + name("TypedNativeError") + "(path: path, reason: \"unexpected \\(" + tn() +
+                out += I2 + "throw " + name("TsCodegenError") + "(path: path, reason: \"unexpected \\(" + tn() +
                        ".describe(value))\")\n" + I1 + "}\n}\n";
                 return out;
             }
@@ -449,7 +449,7 @@ namespace codegen_cli
 
         std::string header(const std::string &source)
         {
-            return "// AUTO-GENERATED from " + source + " by codegen_cli - do not edit by hand.\nimport Foundation\n\n";
+            return "// AUTO-GENERATED from " + source + " by ts-codegen - do not edit by hand.\nimport Foundation\n\n";
         }
 
         // Swift parameter type of React Native's (Objective-C) spec for a loose kind.
@@ -610,7 +610,7 @@ namespace codegen_cli
                 return I2 + "do {\n" + indented + I2 + "} catch {\n" + onError + I2 + "}\n";
             };
             if (m.promise)
-                methods += head + " {\n" + body(I2 + call + "\n", I3 + "reject(\"E_TYPED_NATIVE\", \"\\(error)\", error)\n") + I1 + "}\n\n";
+                methods += head + " {\n" + body(I2 + call + "\n", I3 + "reject(\"E_TS_CODEGEN\", \"\\(error)\", error)\n") + I1 + "}\n\n";
             else if (m.returns)
             {
                 const bool optional = m.returns->kind == TypeRef::Kind::Optional;
@@ -633,16 +633,16 @@ namespace codegen_cli
             }
             else
                 methods += head + " {\n" +
-                           body(I2 + call + "\n", I3 + "impl.onTypedNativeError(" + str(m.name) + ", error as? " + P +
-                                                      "TypedNativeError ?? " + P + "TypedNativeError(path: \"" + m.name +
+                           body(I2 + call + "\n", I3 + "impl.onTsCodegenError(" + str(m.name) + ", error as? " + P +
+                                                      "TsCodegenError ?? " + P + "TsCodegenError(path: \"" + m.name +
                                                       "\", reason: \"\\(error)\"))\n") +
                            I1 + "}\n\n";
         }
         proto += I1 + "/// Called when JS sent a value that doesn't match the TS type, for methods\n" + I1 +
-                 "/// returning void (nothing to reject or throw to). Logs by default.\n" + I1 + "func onTypedNativeError(_ method: String, _ error: " +
-                 P + "TypedNativeError)\n}\n\n";
-        proto += "public extension " + typed + " {\n" + I1 + "func onTypedNativeError(_ method: String, _ error: " + P +
-                 "TypedNativeError) {\n" + I2 + "NSLog(\"TypedNative " + module.name + ".%@: %@\", method, error.description)\n" + I1 +
+                 "/// returning void (nothing to reject or throw to). Logs by default.\n" + I1 + "func onTsCodegenError(_ method: String, _ error: " +
+                 P + "TsCodegenError)\n}\n\n";
+        proto += "public extension " + typed + " {\n" + I1 + "func onTsCodegenError(_ method: String, _ error: " + P +
+                 "TsCodegenError) {\n" + I2 + "NSLog(\"TsCodegen " + module.name + ".%@: %@\", method, error.description)\n" + I1 +
                  "}\n}\n\n";
         std::string bridgeClass = "/// What the Objective-C++ module calls: React Native's values in, typed values out.\n@objc(" + bridge +
                                   ")\npublic final class " + bridge + ": NSObject {\n" + I1 + "private let impl: " + typed + "\n\n" + I1 +
@@ -658,7 +658,7 @@ namespace codegen_cli
     {
         const std::string P = options.prefix;
         std::string text = R"SW(/// A JS value that doesn't match the TypeScript type; `path` names where ("Order.lines[2].sku").
-public struct @@TypedNativeError: Error, CustomStringConvertible {
+public struct @@TsCodegenError: Error, CustomStringConvertible {
     public let path: String
     public let reason: String
     public init(path: String, reason: String) { self.path = path; self.reason = reason }
@@ -667,7 +667,7 @@ public struct @@TypedNativeError: Error, CustomStringConvertible {
 
 /// Reads the Foundation values React Native passes (NSDictionary, NSArray,
 /// NSString, NSNumber, NSNull). No React Native dependency.
-public enum @@TypedNative {
+public enum @@TsCodegen {
     public static func at(_ path: String, _ key: String) -> String { "\(path).\(key)" }
     public static func at(_ path: String, _ index: Int) -> String { "\(path)[\(index)]" }
 
@@ -693,26 +693,26 @@ public enum @@TypedNative {
 
     public static func object(_ value: Any?, _ path: String) throws -> [String: Any] {
         guard let m = value as? [String: Any] else {
-            throw @@TypedNativeError(path: path, reason: "expected an object, got \(describe(value))")
+            throw @@TsCodegenError(path: path, reason: "expected an object, got \(describe(value))")
         }
         return m
     }
 
     public static func string(_ value: Any?, _ path: String) throws -> String {
-        guard let s = value as? String else { throw @@TypedNativeError(path: path, reason: "expected a string, got \(describe(value))") }
+        guard let s = value as? String else { throw @@TsCodegenError(path: path, reason: "expected a string, got \(describe(value))") }
         return s
     }
 
     public static func number(_ value: Any?, _ path: String) throws -> Double {
         guard isNumber(value), let n = value as? NSNumber else {
-            throw @@TypedNativeError(path: path, reason: "expected a number, got \(describe(value))")
+            throw @@TsCodegenError(path: path, reason: "expected a number, got \(describe(value))")
         }
         return n.doubleValue
     }
 
     public static func bool(_ value: Any?, _ path: String) throws -> Bool {
         guard isBool(value), let n = value as? NSNumber else {
-            throw @@TypedNativeError(path: path, reason: "expected a boolean, got \(describe(value))")
+            throw @@TsCodegenError(path: path, reason: "expected a boolean, got \(describe(value))")
         }
         return n.boolValue
     }
@@ -720,14 +720,14 @@ public enum @@TypedNative {
     public static func stringOrNumber(_ value: Any?, _ path: String) throws -> Any {
         if let s = value as? String { return s }
         if isNumber(value), let n = value as? NSNumber { return n.doubleValue }
-        throw @@TypedNativeError(path: path, reason: "expected a string or a number, got \(describe(value))")
+        throw @@TsCodegenError(path: path, reason: "expected a string or a number, got \(describe(value))")
     }
 
     public static func numberOrString(_ key: String) -> Any { Double(key) ?? key }
 
     /// A required key must be present (its value may still be null for `T | null`).
     public static func required(_ map: [String: Any], _ key: String, _ path: String) throws -> Any? {
-        guard let v = map[key] else { throw @@TypedNativeError(path: at(path, key), reason: "required field is missing") }
+        guard let v = map[key] else { throw @@TsCodegenError(path: at(path, key), reason: "required field is missing") }
         return v
     }
 
@@ -738,16 +738,16 @@ public enum @@TypedNative {
     }
 
     public static func list<T>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> T) throws -> [T] {
-        guard let a = value as? [Any] else { throw @@TypedNativeError(path: path, reason: "expected an array, got \(describe(value))") }
+        guard let a = value as? [Any] else { throw @@TsCodegenError(path: path, reason: "expected an array, got \(describe(value))") }
         return try a.enumerated().map { i, e in try decode(e, at(path, i)) }
     }
 
     public static func tuple<T>(_ value: Any?, _ path: String, _ size: Int, _ build: ([Any]) throws -> T) throws -> T {
         guard let a = value as? [Any] else {
-            throw @@TypedNativeError(path: path, reason: "expected an array of \(size) (tuple), got \(describe(value))")
+            throw @@TsCodegenError(path: path, reason: "expected an array of \(size) (tuple), got \(describe(value))")
         }
         guard a.count == size else {
-            throw @@TypedNativeError(path: path, reason: "expected an array of \(size) elements (tuple), got \(a.count)")
+            throw @@TsCodegenError(path: path, reason: "expected an array of \(size) elements (tuple), got \(a.count)")
         }
         return try build(a)
     }
@@ -788,7 +788,7 @@ public enum @@TypedNative {
     }
 
     public static func keyNumber(_ key: String, _ path: String) throws -> Double {
-        guard let d = Double(key) else { throw @@TypedNativeError(path: path, reason: "Record key \"\(key)\" is not a number") }
+        guard let d = Double(key) else { throw @@TsCodegenError(path: path, reason: "Record key \"\(key)\" is not a number") }
         return d
     }
 
@@ -802,7 +802,7 @@ public enum @@TypedNative {
     public static func constant(_ map: [String: Any], _ key: String, _ expected: Any, _ path: String) throws {
         let actual = try required(map, key, path)
         if !sameValue(actual, expected) {
-            throw @@TypedNativeError(path: at(path, key), reason: "expected \(expected), got \(describe(actual))")
+            throw @@TsCodegenError(path: at(path, key), reason: "expected \(expected), got \(describe(actual))")
         }
     }
 
@@ -818,7 +818,7 @@ public enum @@TypedNative {
             used = true
             lock.unlock()
             if first { callback(args) } else {
-                NSLog("TypedNative %@: callback '%@' called more than once; use an event for repeated notifications", method, name)
+                NSLog("TsCodegen %@: callback '%@' called more than once; use an event for repeated notifications", method, name)
             }
         }
     }
@@ -864,17 +864,17 @@ public indirect enum @@JSONValue: Equatable {
     case object([String: @@JSONValue])
 
     public static func fromJs(_ value: Any?, _ path: String) throws -> @@JSONValue {
-        if @@TypedNative.isNull(value) { return .null }
-        if @@TypedNative.isBool(value) { return .bool((value as! NSNumber).boolValue) }
-        if @@TypedNative.isNumber(value) { return .number((value as! NSNumber).doubleValue) }
+        if @@TsCodegen.isNull(value) { return .null }
+        if @@TsCodegen.isBool(value) { return .bool((value as! NSNumber).boolValue) }
+        if @@TsCodegen.isNumber(value) { return .number((value as! NSNumber).doubleValue) }
         if let s = value as? String { return .string(s) }
-        if let a = value as? [Any] { return .array(try a.enumerated().map { i, e in try fromJs(e, @@TypedNative.at(path, i)) }) }
+        if let a = value as? [Any] { return .array(try a.enumerated().map { i, e in try fromJs(e, @@TsCodegen.at(path, i)) }) }
         if let m = value as? [String: Any] {
             var out: [String: @@JSONValue] = [:]
-            for (k, e) in m { out[k] = try fromJs(e, @@TypedNative.at(path, k)) }
+            for (k, e) in m { out[k] = try fromJs(e, @@TsCodegen.at(path, k)) }
             return .object(out)
         }
-        throw @@TypedNativeError(path: path, reason: "not a JSON value: \(@@TypedNative.describe(value))")
+        throw @@TsCodegenError(path: path, reason: "not a JSON value: \(@@TsCodegen.describe(value))")
     }
 
     public func toJs() -> Any {
@@ -917,7 +917,7 @@ public final class @@TypedPromise<T> {
             else
                 out += text[i];
         }
-        return header("the codegen_cli runtime") + out;
+        return header("the ts-codegen runtime") + out;
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

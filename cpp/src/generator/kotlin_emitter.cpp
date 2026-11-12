@@ -16,7 +16,7 @@
 #include "generator/platform_emitters.hpp"
 #include "platform_common.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -137,7 +137,7 @@ namespace codegen_cli
                 switch (t.kind)
                 {
                 case TypeRef::Kind::Primitive:
-                    return "TypedNative." + std::string(t.name == "string" ? "string" : t.name == "number" ? "number" : "boolean") +
+                    return "TsCodegen." + std::string(t.name == "string" ? "string" : t.name == "number" ? "number" : "boolean") +
                            "(" + v + ", " + p + ")";
                 case TypeRef::Kind::Named:
                 {
@@ -153,28 +153,28 @@ namespace codegen_cli
                 case TypeRef::Kind::TypeParam:
                     return "decode" + t.name + "(" + v + ", " + p + ")";
                 case TypeRef::Kind::Array:
-                    return "TypedNative.list(" + v + ", " + p + ") { " + e + ", " + pv + " -> " + decode(t.args[0], e, pv, depth + 1) + " }";
+                    return "TsCodegen.list(" + v + ", " + p + ") { " + e + ", " + pv + " -> " + decode(t.args[0], e, pv, depth + 1) + " }";
                 case TypeRef::Kind::Map:
                 {
                     const TypeRef &key = t.args[0];
                     const std::string value = "{ " + e + ", " + pv + " -> " + decode(t.args[1], e, pv, depth + 1) + " }";
                     if (key.kind == TypeRef::Kind::Primitive && key.name == "string")
-                        return "TypedNative.stringMap(" + v + ", " + p + ") " + value;
+                        return "TsCodegen.stringMap(" + v + ", " + p + ") " + value;
                     if (key.kind == TypeRef::Kind::Primitive)
-                        return "TypedNative.numberMap(" + v + ", " + p + ") " + value;
-                    return "TypedNative.enumMap(" + v + ", " + p + ", { k, kp -> " + q(key.name) + ".fromKey(k, kp) }) " + value;
+                        return "TsCodegen.numberMap(" + v + ", " + p + ") " + value;
+                    return "TsCodegen.enumMap(" + v + ", " + p + ", { k, kp -> " + q(key.name) + ".fromKey(k, kp) }) " + value;
                 }
                 case TypeRef::Kind::Optional:
-                    return "TypedNative.optional(" + v + ") { " + e + " -> " + decode(t.args[0], e, p, depth + 1) + " }";
+                    return "TsCodegen.optional(" + v + ") { " + e + " -> " + decode(t.args[0], e, p, depth + 1) + " }";
                 case TypeRef::Kind::Variant:
                     return q(variantName(t)) + ".fromJs(" + v + ", " + p + ")";
                 case TypeRef::Kind::Tuple:
                 {
-                    std::string out = "TypedNative.tuple(" + v + ", " + p + ", " + std::to_string(t.args.size()) + ") { " + e +
+                    std::string out = "TsCodegen.tuple(" + v + ", " + p + ", " + std::to_string(t.args.size()) + ") { " + e +
                                       " -> " + q("Tuple") + std::to_string(t.args.size()) + "(";
                     for (std::size_t i = 0; i < t.args.size(); ++i)
                         out += (i ? ", " : "") + decode(t.args[i], e + "[" + std::to_string(i) + "]",
-                                                        "TypedNative.at(" + p + ", " + std::to_string(i) + ")", depth + 1);
+                                                        "TsCodegen.at(" + p + ", " + std::to_string(i) + ")", depth + 1);
                     return out + ") }";
                 }
                 case TypeRef::Kind::Box:
@@ -215,7 +215,7 @@ namespace codegen_cli
                     const TypeRef &key = t.args[0];
                     const std::string k = "k" + std::to_string(depth);
                     const std::string keyText = key.kind == TypeRef::Kind::Named ? k + ".toKey()"
-                                                : key.name == "number"       ? "TypedNative.numberKey(" + k + ")"
+                                                : key.name == "number"       ? "TsCodegen.numberKey(" + k + ")"
                                                                              : k;
                     return x + ".entries.associate { (" + k + ", " + e + ") -> " + keyText + " to " +
                            encode(t.args[1], e, depth + 1) + " }";
@@ -261,20 +261,20 @@ namespace codegen_cli
                        unknown + "(val raw: " + wireType + ") : " + e.name + "(raw)\n\n";
                 out += I1 + "fun toJs(): Any = wire\n\n";
                 out += I1 + "fun toKey(): String = " +
-                       (kind == "string" ? "wire" : kind == "number" ? "TypedNative.numberKey(wire)" : "TypedNative.anyKey(wire)") + "\n\n";
+                       (kind == "string" ? "wire" : kind == "number" ? "TsCodegen.numberKey(wire)" : "TsCodegen.anyKey(wire)") + "\n\n";
                 out += I1 + "companion object {\n";
                 out += I2 + "val known: List<" + e.name + "> by lazy { listOf(";
                 for (std::size_t i = 0; i < members.size(); ++i)
                     out += (i ? ", " : "") + members[i].first;
                 out += ") }\n\n";
                 out += I2 + "fun fromWire(value: " + wireType + "): " + e.name + " = known.firstOrNull { " +
-                       (kind == "mixed" ? "TypedNative.sameValue(it.wire, value)" : "it.wire == value") + " } ?: " + unknown + "(value)\n\n";
+                       (kind == "mixed" ? "TsCodegen.sameValue(it.wire, value)" : "it.wire == value") + " } ?: " + unknown + "(value)\n\n";
                 out += I2 + "fun fromJs(value: Any?, path: String): " + e.name + " = fromWire(" +
-                       (kind == "string" ? "TypedNative.string(value, path)" : kind == "number" ? "TypedNative.number(value, path)"
-                                                                                                 : "TypedNative.stringOrNumber(value, path)") +
+                       (kind == "string" ? "TsCodegen.string(value, path)" : kind == "number" ? "TsCodegen.number(value, path)"
+                                                                                                 : "TsCodegen.stringOrNumber(value, path)") +
                        ")\n\n";
                 out += I2 + "fun fromKey(key: String, path: String): " + e.name + " = " +
-                       (kind == "string" ? "fromWire(key)" : kind == "number" ? "fromWire(TypedNative.keyNumber(key, path))"
+                       (kind == "string" ? "fromWire(key)" : kind == "number" ? "fromWire(TsCodegen.keyNumber(key, path))"
                                                                               : "known.firstOrNull { it.toKey() == key } ?: " + unknown + "(key)") +
                        "\n";
                 return out + I1 + "}\n}\n";
@@ -345,10 +345,10 @@ namespace codegen_cli
                     decoders += ", decode" + p + ": (Any?, String) -> " + p;
                 out += I1 + "companion object {\n" + I2 + "fun " + (g.empty() ? "" : g + " ") + "fromJs(value: Any?, path: String = " +
                        str(s.name) + decoders + "): " + self + " {\n";
-                out += I3 + "val m = TypedNative.obj(value, path)\n";
+                out += I3 + "val m = TsCodegen.obj(value, path)\n";
                 for (const FieldSchema &f : s.fields)
                     if (f.constant)
-                        out += I3 + "TypedNative.constant(m, " + str(f.name) + ", " + literal(*f.constant) + ", path)\n";
+                        out += I3 + "TsCodegen.constant(m, " + str(f.name) + ", " + literal(*f.constant) + ", path)\n";
                 if (data.empty())
                     out += I3 + "return " + self + "()\n";
                 else
@@ -357,11 +357,11 @@ namespace codegen_cli
                     for (const FieldSchema *f : data)
                     {
                         const std::string key = str(f->name);
-                        const std::string at = "TypedNative.at(path, " + key + ")";
+                        const std::string at = "TsCodegen.at(path, " + key + ")";
                         // `x: T | null` may also arrive without the key: React Native on iOS
                         // drops null-valued keys from NSDictionary, so both platforms accept it
                         const bool nullable = f->optional || f->type.kind == TypeRef::Kind::Optional;
-                        const std::string value = nullable ? "m[" + key + "]" : "TypedNative.required(m, " + key + ", path)";
+                        const std::string value = nullable ? "m[" + key + "]" : "TsCodegen.required(m, " + key + ", path)";
                         out += I4 + field(f->name) + " = " + decode(f->type, value, at) + ",\n";
                     }
                     out += I3 + ")\n";
@@ -414,12 +414,12 @@ namespace codegen_cli
                     const std::string key = str(v.name);
                     for (const VariantCase *c : objects)
                         if (c->tag)
-                            out += I3 + "value is kotlin.collections.Map<*, *> && TypedNative.sameValue(TypedNative.obj(value, path)[" + key + "], " +
+                            out += I3 + "value is kotlin.collections.Map<*, *> && TsCodegen.sameValue(TsCodegen.obj(value, path)[" + key + "], " +
                                    literal(*c->tag) + ") -> " + c->name + "(" + decode(*c->type, "value", "path") + ")\n";
-                    out += I3 + "value is kotlin.collections.Map<*, *> -> throw TypedNativeException(TypedNative.at(path, " + key +
-                           "), \"unknown " + v.name + " \" + TypedNative.describe(TypedNative.obj(value, path)[" + key + "]))\n";
+                    out += I3 + "value is kotlin.collections.Map<*, *> -> throw TsCodegenException(TsCodegen.at(path, " + key +
+                           "), \"unknown " + v.name + " \" + TsCodegen.describe(TsCodegen.obj(value, path)[" + key + "]))\n";
                 }
-                out += I3 + "else -> throw TypedNativeException(path, \"unexpected \" + TypedNative.describe(value))\n" + I2 +
+                out += I3 + "else -> throw TsCodegenException(path, \"unexpected \" + TsCodegen.describe(value))\n" + I2 +
                        "}\n" + I1 + "}\n}\n";
                 qualify(false);
                 return out;
@@ -440,7 +440,7 @@ namespace codegen_cli
 
         std::string header(const std::string &package, const std::string &source)
         {
-            return "// AUTO-GENERATED from " + source + " by codegen_cli - do not edit by hand.\n"
+            return "// AUTO-GENERATED from " + source + " by ts-codegen - do not edit by hand.\n"
                    "@file:Suppress(\"unused\", \"RedundantVisibilityModifier\")\n\n"
                    "package " + package + "\n\n";
         }
@@ -575,9 +575,9 @@ namespace codegen_cli
                     {
                         const std::string a = "a" + std::to_string(i);
                         lambdaParams += (i ? ", " : "") + a + ": " + k.type(p.callbackArgs[i]);
-                        encoded += (i ? ", " : "") + std::string("TypedNativeRN.toRn(") + k.encode(p.callbackArgs[i], a, 1) + ")";
+                        encoded += (i ? ", " : "") + std::string("TsCodegenRN.toRn(") + k.encode(p.callbackArgs[i], a, 1) + ")";
                     }
-                    const std::string wrap = "TypedNativeRN.once(cb, " + str(m.name) + ", " + str(p.name) + ").let { send -> { " +
+                    const std::string wrap = "TsCodegenRN.once(cb, " + str(m.name) + ", " + str(p.name) + ").let { send -> { " +
                                              lambdaParams + (lambdaParams.empty() ? "" : " ->") + " send(arrayOf(" + encoded + ")) } }";
                     args += I3 + (p.optional ? name + "?.let { cb -> " + wrap + " }" : "(" + name + ").let { cb -> " + wrap + " }") + ",\n";
                     continue;
@@ -585,7 +585,7 @@ namespace codegen_cli
                 const std::string loose = looseSpecType(p.type, lookup);
                 rnParams += (rnParams.empty() ? "" : ", ") + name + ": " + rnParamType(loose, p.optional);
                 const TypeRef valueType = p.optional ? makeWrapper(TypeRef::Kind::Optional, p.type) : p.type;
-                args += I3 + k.decode(valueType, "TypedNativeRN.plain(" + name + ")", str(p.name)) + ",\n";
+                args += I3 + k.decode(valueType, "TsCodegenRN.plain(" + name + ")", str(p.name)) + ",\n";
             }
             if (m.promise)
             {
@@ -595,24 +595,24 @@ namespace codegen_cli
             const std::string call = args.empty() ? typedName + "()" : typedName + "(\n" + args + I2 + ")";
             if (m.promise)
                 helpers += "fun " + typed + "." + m.name + "FromJs(" + rnParams + ") {\n" + I1 + "try {\n" + I2 + call + "\n" + I1 +
-                           "} catch (e: TypedNativeException) {\n" + I2 + "promise.reject(\"E_TYPED_NATIVE\", e.message, e)\n" + I1 + "}\n}\n\n";
+                           "} catch (e: TsCodegenException) {\n" + I2 + "promise.reject(\"E_TS_CODEGEN\", e.message, e)\n" + I1 + "}\n}\n\n";
             else if (m.returns)
             {
                 const std::string loose = looseSpecType(nonOptional(*m.returns), lookup);
                 const std::string rt = rnReturnType(loose);
                 const bool cast = loose == "Object" || loose == "Object[]";
                 helpers += "/** Synchronous: a payload that doesn't match the TS type throws, so JS gets the error. */\nfun " + typed +
-                           "." + m.name + "FromJs(" + rnParams + "): " + rt + " =\n" + I1 + "TypedNativeRN.toRn(" +
+                           "." + m.name + "FromJs(" + rnParams + "): " + rt + " =\n" + I1 + "TsCodegenRN.toRn(" +
                            k.encode(*m.returns, call) + ")" + (cast || loose == "string" ? " as " + rt : " as " + rt) + "\n\n";
             }
             else
                 helpers += "fun " + typed + "." + m.name + "FromJs(" + rnParams + ") {\n" + I1 + "try {\n" + I2 + call + "\n" + I1 +
-                           "} catch (e: TypedNativeException) {\n" + I2 + "onTypedNativeError(" + str(m.name) + ", e)\n" + I1 + "}\n}\n\n";
+                           "} catch (e: TsCodegenException) {\n" + I2 + "onTsCodegenError(" + str(m.name) + ", e)\n" + I1 + "}\n}\n\n";
         }
         iface += I1 + "/**\n" + I1 + " * Called when JS sent a value that doesn't match the TS type, for methods\n" + I1 +
                  " * returning void (an exception there would crash the app). Logs by default.\n" + I1 + " */\n" + I1 +
-                 "fun onTypedNativeError(method: String, error: TypedNativeException) {\n" + I2 +
-                 "Log.e(TypedNativeRN.TAG, \"" + module.name + ".$method: ${error.message}\")\n" + I1 + "}\n}\n\n";
+                 "fun onTsCodegenError(method: String, error: TsCodegenException) {\n" + I2 +
+                 "Log.e(TsCodegenRN.TAG, \"" + module.name + ".$method: ${error.message}\")\n" + I1 + "}\n}\n\n";
         return header(options.package, source) +
                "import android.util.Log\nimport com.facebook.react.bridge.Callback\nimport com.facebook.react.bridge.Promise\n"
                "import com.facebook.react.bridge.ReadableArray\nimport com.facebook.react.bridge.ReadableMap\n"
@@ -622,7 +622,7 @@ namespace codegen_cli
 
     std::string generateKotlinRnRuntime(const KotlinOptions &options)
     {
-        return header(options.package, "the codegen_cli runtime") + R"KT(import android.util.Log
+        return header(options.package, "the ts-codegen runtime") + R"KT(import android.util.Log
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Callback
 import com.facebook.react.bridge.Promise
@@ -631,8 +631,8 @@ import com.facebook.react.bridge.ReadableMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /** The React Native side of the generated adapters. */
-object TypedNativeRN {
-    const val TAG = "TypedNative"
+object TsCodegenRN {
+    const val TAG = "TsCodegen"
 
     /** ReadableMap / ReadableArray -> the plain values the generated models read. */
     fun plain(value: Any?): Any? = when (value) {
@@ -654,7 +654,7 @@ object TypedNativeRN {
      * crashing (a repeated notification should be an event).
      */
     fun once(callback: Callback?, method: String, name: String): (Array<Any?>) -> Unit {
-        val cb = callback ?: throw TypedNativeException(name, "required callback is missing")
+        val cb = callback ?: throw TsCodegenException(name, "required callback is missing")
         val used = AtomicBoolean(false)
         return { args ->
             if (used.compareAndSet(false, true)) cb.invoke(*args)
@@ -665,7 +665,7 @@ object TypedNativeRN {
 
 /** A Promise resolved with a typed value. */
 class TypedPromise<T>(private val promise: Promise, private val encode: (T) -> Any?) {
-    fun resolve(value: T) = promise.resolve(TypedNativeRN.toRn(encode(value)))
+    fun resolve(value: T) = promise.resolve(TsCodegenRN.toRn(encode(value)))
     fun reject(code: String, message: String, error: Throwable? = null) = promise.reject(code, message, error)
 }
 )KT";
@@ -673,8 +673,8 @@ class TypedPromise<T>(private val promise: Promise, private val encode: (T) -> A
 
     std::string generateKotlinRuntime(const KotlinOptions &options)
     {
-        return header(options.package, "the codegen_cli runtime") + R"KT(/** A JS value that doesn't match the TypeScript type; `path` names where ("Order.lines[2].sku"). */
-class TypedNativeException(val path: String, val reason: String) : IllegalArgumentException("$path: $reason")
+        return header(options.package, "the ts-codegen runtime") + R"KT(/** A JS value that doesn't match the TypeScript type; `path` names where ("Order.lines[2].sku"). */
+class TsCodegenException(val path: String, val reason: String) : IllegalArgumentException("$path: $reason")
 
 data class Tuple2<A, B>(val first: A, val second: B)
 data class Tuple3<A, B, C>(val first: A, val second: B, val third: C)
@@ -686,7 +686,7 @@ data class Tuple6<A, B, C, D, E, F>(val first: A, val second: B, val third: C, v
  * Reads the plain values ReadableMap.toHashMap() / ReadableArray.toArrayList()
  * produce (Map, List, String, Double, Boolean, null). Plain Kotlin: no React Native.
  */
-object TypedNative {
+object TsCodegen {
     fun at(path: String, key: String) = "$path.$key"
     fun at(path: String, index: Int) = "$path[$index]"
 
@@ -702,38 +702,38 @@ object TypedNative {
 
     @Suppress("UNCHECKED_CAST")
     fun obj(value: Any?, path: String): Map<String, Any?> =
-        value as? Map<String, Any?> ?: throw TypedNativeException(path, "expected an object, got ${describe(value)}")
+        value as? Map<String, Any?> ?: throw TsCodegenException(path, "expected an object, got ${describe(value)}")
 
     fun string(value: Any?, path: String): String =
-        value as? String ?: throw TypedNativeException(path, "expected a string, got ${describe(value)}")
+        value as? String ?: throw TsCodegenException(path, "expected a string, got ${describe(value)}")
 
     fun number(value: Any?, path: String): Double =
-        (value as? Number)?.toDouble() ?: throw TypedNativeException(path, "expected a number, got ${describe(value)}")
+        (value as? Number)?.toDouble() ?: throw TsCodegenException(path, "expected a number, got ${describe(value)}")
 
     fun boolean(value: Any?, path: String): Boolean =
-        value as? Boolean ?: throw TypedNativeException(path, "expected a boolean, got ${describe(value)}")
+        value as? Boolean ?: throw TsCodegenException(path, "expected a boolean, got ${describe(value)}")
 
     fun stringOrNumber(value: Any?, path: String): Any = when (value) {
         is String -> value
         is Number -> value.toDouble()
-        else -> throw TypedNativeException(path, "expected a string or a number, got ${describe(value)}")
+        else -> throw TsCodegenException(path, "expected a string or a number, got ${describe(value)}")
     }
 
     /** A required key must be present (its value may still be null for `T | null`). */
     fun required(map: Map<String, Any?>, key: String, path: String): Any? =
-        if (map.containsKey(key)) map[key] else throw TypedNativeException(at(path, key), "required field is missing")
+        if (map.containsKey(key)) map[key] else throw TsCodegenException(at(path, key), "required field is missing")
 
     /** Absent and null both mean "no value". */
     inline fun <T> optional(value: Any?, decode: (Any) -> T): T? = if (value == null) null else decode(value)
 
     inline fun <T> list(value: Any?, path: String, decode: (Any?, String) -> T): List<T> {
-        val list = value as? List<*> ?: throw TypedNativeException(path, "expected an array, got ${describe(value)}")
+        val list = value as? List<*> ?: throw TsCodegenException(path, "expected an array, got ${describe(value)}")
         return list.mapIndexed { i, e -> decode(e, at(path, i)) }
     }
 
     fun tuple(value: Any?, path: String, size: Int): List<Any?> {
-        val list = value as? List<*> ?: throw TypedNativeException(path, "expected an array of $size (tuple), got ${describe(value)}")
-        if (list.size != size) throw TypedNativeException(path, "expected an array of $size elements (tuple), got ${list.size}")
+        val list = value as? List<*> ?: throw TsCodegenException(path, "expected an array of $size (tuple), got ${describe(value)}")
+        if (list.size != size) throw TsCodegenException(path, "expected an array of $size elements (tuple), got ${list.size}")
         return list
     }
 
@@ -755,7 +755,7 @@ object TypedNative {
     fun anyKey(key: Any): String = if (key is Double) numberKey(key) else key.toString()
 
     fun keyNumber(key: String, path: String): Double =
-        key.toDoubleOrNull() ?: throw TypedNativeException(path, "Record key \"$key\" is not a number")
+        key.toDoubleOrNull() ?: throw TsCodegenException(path, "Record key \"$key\" is not a number")
 
     /** Numbers compare by value (JSON gives Int, React Native gives Double). */
     fun sameValue(a: Any?, b: Any?): Boolean =
@@ -763,10 +763,10 @@ object TypedNative {
 
     fun constant(map: Map<String, Any?>, key: String, expected: Any, path: String) {
         val actual = required(map, key, path)
-        if (!sameValue(actual, expected)) throw TypedNativeException(at(path, key), "expected $expected, got ${describe(actual)}")
+        if (!sameValue(actual, expected)) throw TsCodegenException(at(path, key), "expected $expected, got ${describe(actual)}")
     }
 }
 )KT";
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

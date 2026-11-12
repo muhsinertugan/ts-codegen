@@ -2,7 +2,7 @@
 
 #include <cstdio>
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     std::uint64_t fnv1a64(const std::string &bytes, std::uint64_t hash)
@@ -30,7 +30,7 @@ namespace codegen_cli
 
     std::string stampLine(const std::vector<StampSource> &sources)
     {
-        std::string line = "typed-native-sources: fnv1a64=" + sourcesHash(sources) + " ";
+        std::string line = "ts-codegen-sources: fnv1a64=" + sourcesHash(sources) + " ";
         for (std::size_t i = 0; i < sources.size(); ++i)
             line += (i ? "|" : "") + sources[i].shownPath;
         return line;
@@ -54,4 +54,4 @@ namespace codegen_cli
         return content.substr(0, lineEnd + 1) + marker + " " + line + "\n" + content.substr(lineEnd + 1);
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

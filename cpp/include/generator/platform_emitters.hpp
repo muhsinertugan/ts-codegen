@@ -19,7 +19,7 @@
 #include "generator/schema.hpp"
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     struct KotlinOptions
@@ -39,7 +39,7 @@ namespace codegen_cli
                                     const SwiftOptions &options, const std::string &source);
 
     // Shared runtime helpers (one file per package / module). The Kotlin one
-    // is split: TypedNative.kt is plain Kotlin, TypedNativeRN.kt uses React Native.
+    // is split: TsCodegen.kt is plain Kotlin, TsCodegenRN.kt uses React Native.
     std::string generateKotlinRuntime(const KotlinOptions &options);
     std::string generateKotlinRnRuntime(const KotlinOptions &options);
     std::string generateSwiftRuntime(const SwiftOptions &options);
@@ -57,4 +57,4 @@ namespace codegen_cli
     // "catalog.ts" / "ts-features.ts" -> "Catalog" / "TsFeatures" (file names).
     std::string platformFileStem(const std::string &path);
 
-} // namespace codegen_cli
+} // namespace ts_codegen

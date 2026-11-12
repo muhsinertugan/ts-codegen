@@ -1,20 +1,20 @@
 # ===========================================================================
-# Phase F — typed-native for the Android native build. In the app's
+# Phase F — ts-codegen for the Android native build. In the app's
 # android/app/src/main/jni/CMakeLists.txt, after including RN's
 # ReactNative-application.cmake:
 #
-#   include(${TYPED_NATIVE_DIR}/TypedNative.cmake)
-#   typed_native_setup(${CMAKE_PROJECT_NAME} <app root>)
+#   include(${TS_CODEGEN_DIR}/TsCodegen.cmake)
+#   ts_codegen_setup(${CMAKE_PROJECT_NAME} <app root>)
 #
-# TYPED_NATIVE_DIR is passed in by typed-native.gradle.
+# TS_CODEGEN_DIR is passed in by ts-codegen.gradle.
 #
 # Compiles the app's C++ TurboModules (native/modules/*.cpp) and puts the
 # generated headers (native/generated) on the include path. OnLoad.cpp then
-# registers them with one call to typedNativeModuleProvider (typed_modules.h).
+# registers them with one call to tsCodegenModuleProvider (ts_codegen_modules.h).
 # ===========================================================================
-function(typed_native_setup target app_root)
-  file(GLOB _typed_native_sources CONFIGURE_DEPENDS "${app_root}/native/modules/*.cpp")
-  target_sources(${target} PRIVATE ${_typed_native_sources})
+function(ts_codegen_setup target app_root)
+  file(GLOB _ts_codegen_sources CONFIGURE_DEPENDS "${app_root}/native/modules/*.cpp")
+  target_sources(${target} PRIVATE ${_ts_codegen_sources})
   target_include_directories(${target} PRIVATE
     "${app_root}/native/modules"
     "${app_root}/native/generated"

@@ -14,7 +14,7 @@
 #include "generator/schema.hpp"
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     // Full C++ type of a field (already includes std::optional for x?: T).
@@ -45,4 +45,4 @@ namespace codegen_cli
     // Every std::variant used by `schemas`, each after the variants nested in it.
     std::vector<TypeRef> variantsInOrder(const std::vector<ModelSchema> &schemas, const SchemaLookup &lookup);
 
-} // namespace codegen_cli
+} // namespace ts_codegen

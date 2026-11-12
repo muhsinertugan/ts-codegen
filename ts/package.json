@@ -1,5 +1,5 @@
 {
-  "name": "typed-native-models",
+  "name": "ts-codegen-models",
   "version": "0.1.0",
   "private": true,
   "description": "TypeScript model contract (gold-standard source) consumed by the C++ generator",

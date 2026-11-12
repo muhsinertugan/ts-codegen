@@ -12,7 +12,7 @@
 #include "generator/schema.hpp"
 #include "ts_ast.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     struct LoweredFile
@@ -36,4 +36,4 @@ namespace codegen_cli
     std::vector<LoweredFile> lowerProgram(const std::vector<const ts::TsFile *> &files,
                                           const ModuleResolver &resolveModule);
 
-} // namespace codegen_cli
+} // namespace ts_codegen

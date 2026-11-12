@@ -12,7 +12,7 @@
 
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli::ts
+namespace ts_codegen::ts
 {
     namespace
     {
@@ -1443,4 +1443,4 @@ namespace codegen_cli::ts
         return file;
     }
 
-} // namespace codegen_cli::ts
+} // namespace ts_codegen::ts

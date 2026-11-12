@@ -24,7 +24,7 @@
 #include <utility>
 #include <vector>
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     // A TS literal type ("circle", 42, true) — an enum member's or a
@@ -146,4 +146,4 @@ namespace codegen_cli
         std::vector<MethodSchema> methods;
     };
 
-} // namespace codegen_cli
+} // namespace ts_codegen

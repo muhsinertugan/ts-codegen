@@ -25,16 +25,16 @@
 #include "generator/type_utils.hpp"
 
 namespace fs = std::filesystem;
-using namespace codegen_cli;
+using namespace ts_codegen;
 
-#ifndef CODEGEN_REPO_ROOT
-#define CODEGEN_REPO_ROOT "."
+#ifndef TS_CODEGEN_REPO_ROOT
+#define TS_CODEGEN_REPO_ROOT "."
 #endif
 
 namespace
 {
 
-    const fs::path kRoot = CODEGEN_REPO_ROOT;
+    const fs::path kRoot = TS_CODEGEN_REPO_ROOT;
 
     std::string slurp(const fs::path &p)
     {
@@ -507,7 +507,7 @@ TEST(SourceStamp, HashesMatchTheFnv1a64Reference)
     EXPECT_EQ(sourcesHash({{"a.ts", "a"}}), "089be207b544f1e4");
     EXPECT_EQ(sourcesHash({{"a.ts", "export type A = string;\n"}, {"b.ts", "export type B = number;\n"}}), "08b3ef8e8214054c");
     EXPECT_EQ(stampLine({{"a.ts", "1"}, {"b.ts", "2"}}),
-              "typed-native-sources: fnv1a64=" + sourcesHash({{"", "1"}, {"", "2"}}) + " a.ts|b.ts");
+              "ts-codegen-sources: fnv1a64=" + sourcesHash({{"", "1"}, {"", "2"}}) + " a.ts|b.ts");
 }
 
 TEST(SourceStamp, GoesRightAfterTheBannerWithItsCommentMarker)

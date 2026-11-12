@@ -8,7 +8,7 @@
 # ---------------------------------------------------------------------------
 cmake_minimum_required(VERSION 3.20)
 
-project(typed_native_models
+project(ts_codegen
         VERSION 0.1.0
         DESCRIPTION "TypeScript -> C++17 data-model foundation"
         LANGUAGES CXX)
@@ -44,11 +44,11 @@ if(MODELS_SANITIZERS AND NOT MSVC)
   add_link_options(-fsanitize=${MODELS_SANITIZERS})
 endif()
 
-# CODEGEN_ONLY: build just the generator (codegen_lib + codegen_cli). A cross
-# build uses it to make a host codegen_cli; see "The codegen_cli the build runs".
-option(CODEGEN_ONLY "Build only the code generator" OFF)
+# TS_CODEGEN_ONLY: build just the generator (ts_codegen_lib + ts_codegen). A cross
+# build uses it to make a host ts_codegen; see "The ts_codegen the build runs".
+option(TS_CODEGEN_ONLY "Build only the code generator" OFF)
 
-if(NOT CODEGEN_ONLY)
+if(NOT TS_CODEGEN_ONLY)
 # --- Foundation library (the C++17 learning surface) ------------------------
 add_library(foundation INTERFACE)
 target_include_directories(foundation INTERFACE
@@ -69,11 +69,10 @@ FetchContent_MakeAvailable(nlohmann_json)
 target_link_libraries(foundation INTERFACE nlohmann_json::nlohmann_json)
 endif()
 
-# --- Code generator (Phase 3): TypeScript models -> C++17 headers -----------
-# TS parser, lowering pass and emitters, built as a small static library so
-# both the CLI and the tests can link it. Named codegen_lib because CMake
-# reserves the bare target name "codegen" (policy CMP0171).
-add_library(codegen_lib STATIC
+# --- Code generator: TypeScript models -> C++ / Kotlin / Swift --------------
+# TS parser, lowering pass and emitters, built as a static library that both
+# the CLI (target ts_codegen, binary ts-codegen) and the tests link.
+add_library(ts_codegen_lib STATIC
   cpp/src/generator/parser.cpp
   cpp/src/generator/ts_parser.cpp
   cpp/src/generator/lowering.cpp
@@ -84,35 +83,35 @@ add_library(codegen_lib STATIC
   cpp/src/generator/kotlin_emitter.cpp
   cpp/src/generator/swift_emitter.cpp
   cpp/src/generator/source_stamp.cpp)
-target_include_directories(codegen_lib PUBLIC
+target_include_directories(ts_codegen_lib PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
-target_compile_features(codegen_lib PUBLIC cxx_std_17)
+target_compile_features(ts_codegen_lib PUBLIC cxx_std_17)
 # Absolute repo root, so the tests and (by default) the CLI find ts/src/models
 # from any working directory. The CLI only uses it while that checkout still
 # exists; see findRepoRoot in cpp/src/main.cpp.
-target_compile_definitions(codegen_lib PUBLIC
-  CODEGEN_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
+target_compile_definitions(ts_codegen_lib PUBLIC
+  TS_CODEGEN_REPO_ROOT="${CMAKE_CURRENT_SOURCE_DIR}")
 
-add_executable(codegen_cli cpp/src/main.cpp)
-target_link_libraries(codegen_cli PRIVATE codegen_lib)
-set_target_properties(codegen_cli PROPERTIES OUTPUT_NAME codegen_cli)
+add_executable(ts_codegen cpp/src/main.cpp)
+target_link_libraries(ts_codegen PRIVATE ts_codegen_lib)
+set_target_properties(ts_codegen PROPERTIES OUTPUT_NAME ts-codegen)
 
-if(CODEGEN_ONLY)
+if(TS_CODEGEN_ONLY)
   return()
 endif()
 
-# --- The codegen_cli the build runs ------------------------------------------
-# The build runs codegen_cli to generate the model headers. A cross build
+# --- The ts_codegen the build runs ------------------------------------------
+# The build runs ts_codegen to generate the model headers. A cross build
 # (Android NDK, iOS) can't run the one it builds for the target, so it runs a
-# host one: CODEGEN_HOST_CLI if given, else one this build makes for the host
-# (a nested CODEGEN_ONLY build in <build>/host-codegen).
-# CODEGEN_CLI_COMMAND is the binary to run; CODEGEN_CLI_DEPENDS what to wait for.
+# host one: TS_CODEGEN_HOST_CLI if given, else one this build makes for the host
+# (a nested TS_CODEGEN_ONLY build in <build>/host-codegen).
+# TS_CODEGEN_COMMAND is the binary to run; TS_CODEGEN_DEPENDS what to wait for.
 if(CMAKE_CROSSCOMPILING)
-  set(CODEGEN_HOST_CLI "" CACHE FILEPATH
-    "A codegen_cli built for the host, for cross builds (built automatically if empty)")
-  if(CODEGEN_HOST_CLI)
-    set(CODEGEN_CLI_COMMAND "${CODEGEN_HOST_CLI}")
-    set(CODEGEN_CLI_DEPENDS "${CODEGEN_HOST_CLI}")
+  set(TS_CODEGEN_HOST_CLI "" CACHE FILEPATH
+    "A ts_codegen built for the host, for cross builds (built automatically if empty)")
+  if(TS_CODEGEN_HOST_CLI)
+    set(TS_CODEGEN_COMMAND "${TS_CODEGEN_HOST_CLI}")
+    set(TS_CODEGEN_DEPENDS "${TS_CODEGEN_HOST_CLI}")
   else()
     include(ExternalProject)
     set(_host_dir "${CMAKE_BINARY_DIR}/host-codegen")
@@ -122,24 +121,24 @@ if(CMAKE_CROSSCOMPILING)
     # and build an iOS binary the Mac can't run.
     set(_host_env ${CMAKE_COMMAND} -E env --unset=SDKROOT --unset=IPHONEOS_DEPLOYMENT_TARGET
       --unset=TVOS_DEPLOYMENT_TARGET --unset=WATCHOS_DEPLOYMENT_TARGET --unset=XROS_DEPLOYMENT_TARGET)
-    set(_host_args -DCODEGEN_ONLY=ON -DCMAKE_BUILD_TYPE=Release)
+    set(_host_args -DTS_CODEGEN_ONLY=ON -DCMAKE_BUILD_TYPE=Release)
     if(CMAKE_HOST_APPLE)
       list(APPEND _host_args -DCMAKE_OSX_SYSROOT=macosx)
     endif()
-    ExternalProject_Add(codegen_cli_host
+    ExternalProject_Add(ts_codegen_host
       SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
       BINARY_DIR "${_host_dir}"
       CONFIGURE_COMMAND ${_host_env} ${CMAKE_COMMAND} -G "Unix Makefiles" -S <SOURCE_DIR> -B <BINARY_DIR> ${_host_args}
-      BUILD_COMMAND ${_host_env} ${CMAKE_COMMAND} --build <BINARY_DIR> --target codegen_cli
+      BUILD_COMMAND ${_host_env} ${CMAKE_COMMAND} --build <BINARY_DIR> --target ts_codegen
       INSTALL_COMMAND ""
       BUILD_ALWAYS ON
-      BUILD_BYPRODUCTS "${_host_dir}/codegen_cli")
-    set(CODEGEN_CLI_COMMAND "${_host_dir}/codegen_cli")
-    set(CODEGEN_CLI_DEPENDS codegen_cli_host)
+      BUILD_BYPRODUCTS "${_host_dir}/ts-codegen")
+    set(TS_CODEGEN_COMMAND "${_host_dir}/ts-codegen")
+    set(TS_CODEGEN_DEPENDS ts_codegen_host)
   endif()
 else()
-  set(CODEGEN_CLI_COMMAND "$<TARGET_FILE:codegen_cli>")
-  set(CODEGEN_CLI_DEPENDS codegen_cli)
+  set(TS_CODEGEN_COMMAND "$<TARGET_FILE:ts_codegen>")
+  set(TS_CODEGEN_DEPENDS ts_codegen)
 endif()
 
 # --- Generated model headers (the only copy; nothing hand-written) ----------
@@ -154,9 +153,9 @@ set(GENERATED_MODELS_STAMP "${CMAKE_BINARY_DIR}/generated/models.stamp")
 add_custom_command(
   OUTPUT "${GENERATED_MODELS_STAMP}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${GENERATED_MODELS_DIR}"
-  COMMAND "${CODEGEN_CLI_COMMAND}" --out "${GENERATED_MODELS_DIR}"
+  COMMAND "${TS_CODEGEN_COMMAND}" --out "${GENERATED_MODELS_DIR}"
   COMMAND ${CMAKE_COMMAND} -E touch "${GENERATED_MODELS_STAMP}"
-  DEPENDS ${CODEGEN_CLI_DEPENDS} ${MODEL_TS_SOURCES}
+  DEPENDS ${TS_CODEGEN_DEPENDS} ${MODEL_TS_SOURCES}
   COMMENT "Generating C++ model headers from ts/src/models"
   VERBATIM)
 add_custom_target(generate_models DEPENDS "${GENERATED_MODELS_STAMP}")

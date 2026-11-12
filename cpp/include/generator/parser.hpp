@@ -13,7 +13,7 @@
 
 #include "generator/schema.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     struct ParseResult
@@ -57,4 +57,4 @@ namespace codegen_cli
     // namespace-imported (`import * as M` -> M.Money).
     std::vector<ProgramFile> parseProgram(const std::vector<std::string> &entries, const FileReader &read);
 
-} // namespace codegen_cli
+} // namespace ts_codegen

@@ -1,12 +1,12 @@
 // ===========================================================================
-// Phase 6 — model watcher. `typed-native <app root> --watch` (or `npm run
-// typed-native:watch` in an app) keeps the generated C++/Kotlin/Swift/TS in
+// Phase 6 — model watcher. `ts-codegen <app root> --watch` (or `npm run
+// ts-codegen:watch` in an app) keeps the generated C++/Kotlin/Swift/TS in
 // sync while you edit:
 //
 //   - On start, checks the source checksums (generate.js --verify) and
 //     regenerates right away if anything is out of sync.
 //   - Watches (chokidar) the app's models and typed specs, the model files it
-//     copies in (typedNative.copy), its package.json, and the generator's own
+//     copies in (tsCodegen.copy), its package.json, and the generator's own
 //     sources, and regenerates on every change (debounced, never two at once).
 //   - Logs what changed and how long detection-to-done took; a TypeScript
 //     error is printed and the watcher keeps running.
@@ -22,7 +22,7 @@ function loadChokidar() {
   try {
     return require('chokidar');
   } catch {
-    throw new gen.TypedNativeError(`--watch needs chokidar: run \`npm install\` in ${gen.perfRoot}`);
+    throw new gen.TsCodegenError(`--watch needs chokidar: run \`npm install\` in ${gen.perfRoot}`);
   }
 }
 
@@ -57,7 +57,7 @@ function watch(root) {
       const ms = Math.round(performance.now() - startedAt);
       console.log(`[${time()}] ${reason}: ${r.changed} file(s) updated in ${ms} ms`);
     } catch (e) {
-      if (!(e instanceof gen.TypedNativeError)) throw e;
+      if (!(e instanceof gen.TsCodegenError)) throw e;
       console.error(`[${time()}] ${reason}: ${e.message} — fix it and save again (still watching)`);
     } finally {
       running = false;

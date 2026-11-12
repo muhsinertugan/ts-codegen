@@ -12,7 +12,7 @@
 #include "lowering.hpp"
 #include "ts_ast.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -150,4 +150,4 @@ namespace codegen_cli
         return parseModelsChecked(source).schemas;
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

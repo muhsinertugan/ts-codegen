@@ -10,7 +10,7 @@
 #include "generator/schema.hpp"
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli::platform
+namespace ts_codegen::platform
 {
 
     inline bool isIdentifier(const std::string &s)
@@ -156,4 +156,4 @@ namespace codegen_cli::platform
         return str && num ? "mixed" : num ? "number" : "string";
     }
 
-} // namespace codegen_cli::platform
+} // namespace ts_codegen::platform

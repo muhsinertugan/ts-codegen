@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <unordered_set>
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
@@ -459,4 +459,4 @@ namespace codegen_cli
         return path;
     }
 
-} // namespace codegen_cli
+} // namespace ts_codegen

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Generates Swift for the test fixtures, compiles it with main.swift, and runs
-# the shared payload cases. Usage: run.sh <codegen_cli> <work dir>
+# the shared payload cases. Usage: run.sh <ts-codegen> <work dir>
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$HERE/../../.."

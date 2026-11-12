@@ -7,5 +7,5 @@ build*/
 node_modules/
 dist/
 
-# Manual codegen_cli runs (the build generates its own copy into build/generated/)
+# Manual ts-codegen runs (the build generates its own copy into build/generated/)
 cpp/generated/

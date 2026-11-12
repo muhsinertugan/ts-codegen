@@ -11,7 +11,7 @@
 //   <Native...>.typed.h     a C++ base class whose pure virtual methods take /
 //                           return models::X, AsyncCallback<...>, AsyncPromise<...>
 //   <Native...>Provider.mm  iOS: hands RN the module (codegenConfig.ios.modulesProvider)
-//   typed_modules.h         Android: one provider function for OnLoad.cpp
+//   ts_codegen_modules.h         Android: one provider function for OnLoad.cpp
 // The module class itself is the app's: `class <Name>Module : public
 // facebook::react::<Native...>Typed` in "<Name>Module.h".
 // ===========================================================================
@@ -21,7 +21,7 @@
 #include "generator/schema.hpp"
 #include "generator/type_utils.hpp"
 
-namespace codegen_cli
+namespace ts_codegen
 {
 
     // "NativeTypeConf" -> "TypeConf" (the wrapper / module class stem).
@@ -44,4 +44,4 @@ namespace codegen_cli
 
     std::string generateModuleRegistry(const std::vector<ModuleSchema> &modules);
 
-} // namespace codegen_cli
+} // namespace ts_codegen
