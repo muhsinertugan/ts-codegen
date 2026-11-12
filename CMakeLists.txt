@@ -44,6 +44,11 @@ if(MODELS_SANITIZERS AND NOT MSVC)
   add_link_options(-fsanitize=${MODELS_SANITIZERS})
 endif()
 
+# CODEGEN_ONLY: build just the generator (codegen_lib + codegen_cli). A cross
+# build uses it to make a host codegen_cli; see "The codegen_cli the build runs".
+option(CODEGEN_ONLY "Build only the code generator" OFF)
+
+if(NOT CODEGEN_ONLY)
 # --- Foundation library (the C++17 learning surface) ------------------------
 add_library(foundation INTERFACE)
 target_include_directories(foundation INTERFACE
@@ -62,9 +67,10 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(nlohmann_json)
 target_link_libraries(foundation INTERFACE nlohmann_json::nlohmann_json)
+endif()
 
 # --- Code generator (Phase 3): TypeScript models -> C++17 headers -----------
-# Regex-based parser + type-mapping emitter, built as a small static library so
+# TS parser, lowering pass and emitters, built as a small static library so
 # both the CLI and the tests can link it. Named codegen_lib because CMake
 # reserves the bare target name "codegen" (policy CMP0171).
 add_library(codegen_lib STATIC
@@ -91,6 +97,51 @@ add_executable(codegen_cli cpp/src/main.cpp)
 target_link_libraries(codegen_cli PRIVATE codegen_lib)
 set_target_properties(codegen_cli PROPERTIES OUTPUT_NAME codegen_cli)
 
+if(CODEGEN_ONLY)
+  return()
+endif()
+
+# --- The codegen_cli the build runs ------------------------------------------
+# The build runs codegen_cli to generate the model headers. A cross build
+# (Android NDK, iOS) can't run the one it builds for the target, so it runs a
+# host one: CODEGEN_HOST_CLI if given, else one this build makes for the host
+# (a nested CODEGEN_ONLY build in <build>/host-codegen).
+# CODEGEN_CLI_COMMAND is the binary to run; CODEGEN_CLI_DEPENDS what to wait for.
+if(CMAKE_CROSSCOMPILING)
+  set(CODEGEN_HOST_CLI "" CACHE FILEPATH
+    "A codegen_cli built for the host, for cross builds (built automatically if empty)")
+  if(CODEGEN_HOST_CLI)
+    set(CODEGEN_CLI_COMMAND "${CODEGEN_HOST_CLI}")
+    set(CODEGEN_CLI_DEPENDS "${CODEGEN_HOST_CLI}")
+  else()
+    include(ExternalProject)
+    set(_host_dir "${CMAKE_BINARY_DIR}/host-codegen")
+    # Built with plain Makefiles, and with the target platform's variables
+    # removed from the environment: Xcode exports SDKROOT and
+    # IPHONEOS_DEPLOYMENT_TARGET to build scripts, and clang would honour them
+    # and build an iOS binary the Mac can't run.
+    set(_host_env ${CMAKE_COMMAND} -E env --unset=SDKROOT --unset=IPHONEOS_DEPLOYMENT_TARGET
+      --unset=TVOS_DEPLOYMENT_TARGET --unset=WATCHOS_DEPLOYMENT_TARGET --unset=XROS_DEPLOYMENT_TARGET)
+    set(_host_args -DCODEGEN_ONLY=ON -DCMAKE_BUILD_TYPE=Release)
+    if(CMAKE_HOST_APPLE)
+      list(APPEND _host_args -DCMAKE_OSX_SYSROOT=macosx)
+    endif()
+    ExternalProject_Add(codegen_cli_host
+      SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}"
+      BINARY_DIR "${_host_dir}"
+      CONFIGURE_COMMAND ${_host_env} ${CMAKE_COMMAND} -G "Unix Makefiles" -S <SOURCE_DIR> -B <BINARY_DIR> ${_host_args}
+      BUILD_COMMAND ${_host_env} ${CMAKE_COMMAND} --build <BINARY_DIR> --target codegen_cli
+      INSTALL_COMMAND ""
+      BUILD_ALWAYS ON
+      BUILD_BYPRODUCTS "${_host_dir}/codegen_cli")
+    set(CODEGEN_CLI_COMMAND "${_host_dir}/codegen_cli")
+    set(CODEGEN_CLI_DEPENDS codegen_cli_host)
+  endif()
+else()
+  set(CODEGEN_CLI_COMMAND "$<TARGET_FILE:codegen_cli>")
+  set(CODEGEN_CLI_DEPENDS codegen_cli)
+endif()
+
 # --- Generated model headers (the only copy; nothing hand-written) ----------
 # Regenerated whenever a model .ts file or the generator itself changes, so a
 # header can never be stale relative to its TS source. Consumers include them
@@ -103,9 +154,9 @@ set(GENERATED_MODELS_STAMP "${CMAKE_BINARY_DIR}/generated/models.stamp")
 add_custom_command(
   OUTPUT "${GENERATED_MODELS_STAMP}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${GENERATED_MODELS_DIR}"
-  COMMAND codegen_cli --out "${GENERATED_MODELS_DIR}"
+  COMMAND "${CODEGEN_CLI_COMMAND}" --out "${GENERATED_MODELS_DIR}"
   COMMAND ${CMAKE_COMMAND} -E touch "${GENERATED_MODELS_STAMP}"
-  DEPENDS codegen_cli ${MODEL_TS_SOURCES}
+  DEPENDS ${CODEGEN_CLI_DEPENDS} ${MODEL_TS_SOURCES}
   COMMENT "Generating C++ model headers from ts/src/models"
   VERBATIM)
 add_custom_target(generate_models DEPENDS "${GENERATED_MODELS_STAMP}")

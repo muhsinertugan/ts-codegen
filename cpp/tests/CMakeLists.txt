@@ -25,9 +25,9 @@ set(FIXTURE_STAMP "${CMAKE_BINARY_DIR}/generated/fixtures.stamp")
 add_custom_command(
   OUTPUT "${FIXTURE_STAMP}"
   COMMAND ${CMAKE_COMMAND} -E rm -rf "${GENERATED_FIXTURES_DIR}"
-  COMMAND codegen_cli --out "${GENERATED_FIXTURES_DIR}" ${FIXTURE_ENTRIES}
+  COMMAND "${CODEGEN_CLI_COMMAND}" --out "${GENERATED_FIXTURES_DIR}" ${FIXTURE_ENTRIES}
   COMMAND ${CMAKE_COMMAND} -E touch "${FIXTURE_STAMP}"
-  DEPENDS codegen_cli ${FIXTURE_SOURCES}
+  DEPENDS ${CODEGEN_CLI_DEPENDS} ${FIXTURE_SOURCES}
   COMMENT "Generating the test fixtures from cpp/tests/fixtures"
   VERBATIM)
 add_custom_target(generate_fixtures DEPENDS "${FIXTURE_STAMP}")
@@ -43,7 +43,12 @@ target_compile_features(foundation_tests PRIVATE cxx_std_17)
 add_dependencies(foundation_tests generate_fixtures)
 
 include(GoogleTest)
-gtest_discover_tests(foundation_tests)
+# Test discovery runs the test binary, which a cross build (Android, iOS) can't
+# do on the host; there the tests are built (so everything compiles for the
+# target) and run on a device or emulator instead.
+if(NOT CMAKE_CROSSCOMPILING)
+  gtest_discover_tests(foundation_tests)
+endif()
 
 # ---------------------------------------------------------------------------
 # Phase D — compile-only check of the generated <model>.bridging.hpp files
@@ -125,7 +130,7 @@ endif()
 # Android library on the classpath).
 # ---------------------------------------------------------------------------
 find_program(SWIFTC_EXECUTABLE swiftc)
-if(APPLE AND SWIFTC_EXECUTABLE)
+if(APPLE AND SWIFTC_EXECUTABLE AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME SwiftParity.SharedPayloads
     COMMAND "${CMAKE_CURRENT_SOURCE_DIR}/swift/run.sh" "$<TARGET_FILE:codegen_cli>" "${CMAKE_CURRENT_BINARY_DIR}/swift-parity")
 endif()
@@ -136,7 +141,7 @@ endif()
 # repo root. Uses this build's codegen_cli and nlohmann headers.
 # ---------------------------------------------------------------------------
 find_program(NODE_EXECUTABLE node)
-if(NODE_EXECUTABLE AND EXISTS "${CMAKE_SOURCE_DIR}/node_modules/chokidar")
+if(NODE_EXECUTABLE AND EXISTS "${CMAKE_SOURCE_DIR}/node_modules/chokidar" AND NOT CMAKE_CROSSCOMPILING)
   add_test(NAME ToolsRn.GenerateVerifyCheckWatch
     COMMAND "${NODE_EXECUTABLE}" --test "${CMAKE_SOURCE_DIR}/tools/rn/test/generate.test.js")
   set_tests_properties(ToolsRn.GenerateVerifyCheckWatch PROPERTIES

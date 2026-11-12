@@ -284,4 +284,6 @@ Code: `cpp/src/generator/{kotlin,swift}_emitter.cpp`. The guide is in
   suite, the RN bridging compile check, the `tools/rn` tests (ctest
   `ToolsRn`, also `npm test` at the repo root) and, on macOS, Swift parity.
 - **sanitizers** (Linux): everything again under ASan + UBSan.
+- **android-cross-build** (Linux, the runner's NDK): everything compiles for
+  arm64 Android, with the generator built and run on the host.
 - **typescript**: `ts/` typecheck and Jest.
