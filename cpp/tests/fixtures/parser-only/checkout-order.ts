@@ -1,3 +1,6 @@
+// Parser-only fixture (cpp/tests/test_generator.cpp): validated by the parser,
+// never generated or compiled, so it may reuse names like Currency that the
+// generated fixtures one folder up also define.
 // Complex test model: an e-commerce checkout order.
 // Stress-tests the generator with: string + numeric enums, 3 levels of nested
 // structs, arrays of nested structs, arrays of enums, optional structs, and an

@@ -160,11 +160,11 @@ TEST(Parser, OrdersEnumsFirstThenStructsAfterTheirDependencies)
     EXPECT_EQ(names, (std::vector<std::string>{"Kind", "Money", "Order", "Line"}));
 }
 
-TEST(Parser, RealModelsAndExamplesValidateCleanly)
+TEST(Parser, RealModelsAndCheckoutFixtureValidateCleanly)
 {
     for (const fs::path &file : {kRoot / "ts/src/models/user-profile.ts", kRoot / "ts/src/models/api-response.ts",
                                  kRoot / "ts/src/models/app-config.ts", kRoot / "ts/src/models/catalog.ts",
-                                 kRoot / "ts/examples/checkout-order.ts"})
+                                 kRoot / "cpp/tests/fixtures/parser-only/checkout-order.ts"})
     {
         SCOPED_TRACE(file.string());
         const ParseResult r = parseModelsChecked(slurp(file));
