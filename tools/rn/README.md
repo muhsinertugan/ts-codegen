@@ -18,7 +18,7 @@ Everything else is generated, on every Android and iOS build:
 |---|---|
 | `native/generated/models/<model>.hpp`, `.bridging.hpp` | C++: structs, enums, JSON, and `Bridging<T>` |
 | `native/generated/modules/Native<X>.typed.h` | C++: the module's base class, with typed pure virtual methods |
-| `native/generated/modules/Native<X>Provider.mm`, `ts_codegen_modules.h` | Registering the C++ modules on iOS and Android |
+| `native/generated/modules/ts_codegen_register.cpp` | Registers the C++ modules with React Native (both platforms) |
 | `<codegenConfig.jsSrcsDir>/Native<X>.ts` | React Native's own codegen (a loose spec) |
 | `src/turbo/<X>.ts` | App code: `import X from './src/turbo/X'` gives the typed module |
 | `native/generated/{kotlin,swift}/` | Kotlin and Swift models and adapters, when turned on |
@@ -30,34 +30,59 @@ Everything else is generated, on every Android and iOS build:
 - [Watching and sync checks](#watching-and-sync-checks)
 - [Libraries and CI](#libraries-and-ci)
 - [Pitfalls](#pitfalls)
-- [Files in this folder](#files-in-this-folder)
+- [Files](#files)
 
 ## Setup (once per app)
 
-**Install.** Add the ts-codegen repository to the app as a dev dependency.
-This is the only place its location appears: every hook below finds it
-through node, the way React Native's own Gradle and Podfile setup finds
-`react-native`.
-
 ```sh
 npm install --save-dev file:<path to the ts-codegen repo>
-npx ts-codegen .           # generate once by hand (builds the generator the first time)
+npx ts-codegen init
+cd ios && pod install
 ```
 
-`npm install` links the folder rather than copying it, so changes to the
-generator apply on the next build. The first run builds the C++ generator with
-CMake into the repository's `build/` folder; later runs reuse it and rebuild
-only when its sources change.
+That's all. `init` adds `codegenConfig` and a `tsCodegen` section to
+`package.json`, creates `src/native-models/` and `typed-specs/` with a working
+example (a model, a typed spec and its C++ module), generates once, and prints
+anything left to do. It only adds what's missing, so it's safe to run again.
 
-**`package.json`.** `codegenConfig` as for any React Native spec. Optionally,
-a `tsCodegen` section; every key has a default:
+There is nothing to add to `Podfile`, `build.gradle`, a jni `CMakeLists.txt`
+or `OnLoad.cpp`: ts-codegen is a React Native library, and React Native's
+autolinking (which includes devDependencies) wires it in.
+
+- **Android:** autolinking adds ts-codegen's Android library, which runs the
+  generator before React Native's codegen and the native build, and compiles
+  the generated Kotlin. The app's C++ modules (`native/modules`) are compiled
+  into the app through autolinking's C++ module support, so React Native's
+  default `OnLoad.cpp` and `CMakeLists.txt` are enough.
+- **iOS:** at `pod install`, ts-codegen adds the app's modules, the generated
+  code and an Xcode build phase that regenerates on every build to the app
+  target. The build phase finds the generator through node, so the committed
+  `project.pbxproj` holds no machine-specific path.
+- **C++ modules register themselves:** the generated
+  `ts_codegen_register.cpp` adds each one to React Native's global C++ module
+  map when the app loads. React Native 0.80+ looks modules up there on both
+  platforms, so no module provider or `OnLoad.cpp` entry is needed.
+
+Models and specs regenerate on every build. As with any React Native spec, a
+new method or a changed method signature needs `pod install`; a changed model
+doesn't. If you forget, the iOS build stops with
+`error: a TurboModule spec changed since the last pod install ... Run: cd ios && pod install`.
+
+`npm install` links the ts-codegen folder rather than copying it, so changes
+to the generator apply on the next build. The first run builds the C++
+generator with CMake (3.20+) into the repository's `build/` folder.
+
+### `package.json`
+
+`codegenConfig` as for any React Native spec (`init` adds one). The
+`tsCodegen` section is optional; every key has a default:
 
 ```jsonc
 "tsCodegen": {
   "models": "src/native-models",     // TS model files
   "specs": "typed-specs",            // typed TurboModule specs
   "wrappers": "src/turbo",           // typed TS modules for app code
-  "native": "native/generated",      // generated C++ / Objective-C++
+  "native": "native/generated",      // generated C++ / Objective-C++ (your modules: native/modules)
   "copy": [{ "from": "../shared/models", "files": ["catalog.ts"], "to": "src/native-models/external" }],
   "kotlin": { "package": "com.example.app.models" },   // Kotlin output (see below)
   "swift": { "prefix": "" },                           // Swift output (see below)
@@ -68,56 +93,26 @@ a `tsCodegen` section; every key has a default:
 `copy` brings model files kept outside the app (in a shared package, say)
 into it before generating.
 
-**Android**
-- `android/app/build.gradle`, after the `com.android.application` plugin:
+### When something is wrong
 
-  ```groovy
-  apply from: new File(["node", "--print",
-      "require.resolve('ts-codegen/tools/rn/ts-codegen.gradle')"].execute(null, rootDir).text.trim())
-  ```
+Every check says what is wrong and how to fix it, before anything is built:
+a missing `codegenConfig` (or its `name` / `jsSrcsDir`), `jsSrcsDir` pointing
+at the typed specs (they'd be overwritten), a models folder that doesn't
+exist, an unknown `tsCodegen` key, a C++ module spec without its
+`native/modules/<X>Module.h`, a `platformModules` entry without a spec, an
+older React Native, a missing CMake, and a forgotten `pod install`.
 
-  This runs the generator before React Native's codegen and `preBuild`, adds
-  the generated Kotlin to the app's sources, and passes this folder to the
-  app's CMake as `TS_CODEGEN_DIR`.
-- `android/app/src/main/jni/CMakeLists.txt`, after React Native's application
-  CMake:
+### Upgrading from the manual setup
 
-  ```cmake
-  include(${TS_CODEGEN_DIR}/TsCodegen.cmake)
-  ts_codegen_setup(${CMAKE_PROJECT_NAME} <app root>)
-  ```
-- `OnLoad.cpp`: add `#include "ts_codegen_modules.h"`, and in
-  `cxxModuleProvider`:
-
-  ```cpp
-  if (auto module = tsCodegenModuleProvider(name, jsInvoker)) {
-    return module;
-  }
-  ```
-
-**iOS**, in the `Podfile`:
-
-```ruby
-require Pod::Executable.execute_command('node', ['-p',
-  'require.resolve("ts-codegen/tools/rn/ts_codegen.rb", {paths: [process.argv[1]]})',
-  __dir__]).strip
-
-ts_codegen_generate!(File.join(__dir__, '..'))     # before use_react_native!
-
-# in post_install, after react_native_post_install:
-ts_codegen_configure!(File.join(__dir__, '..'), '<App target>')
-```
-
-`ts_codegen_generate!` runs the generator so React Native's codegen (run by
-`pod install`) sees the loose specs. `ts_codegen_configure!` adds the app's
-modules and the generated providers (and Swift, if on) to the app target, puts
-the generated headers on the header search path, and adds an Xcode build phase
-that regenerates on every build. That build phase finds the generator through
-node too, so the committed `project.pbxproj` holds no machine-specific path.
-
-After this, models and specs regenerate on every build. As with any React
-Native spec, a new method or a changed method signature needs `pod install`;
-a changed model doesn't.
+Earlier versions were set up by hand. With autolinking those lines do the
+work twice, or no longer compile (`ts_codegen_modules.h` isn't generated any
+more). Every generate run, and `init`, lists the ones it finds, with the file
+and line: the `ts_codegen` lines in the `Podfile`, the `apply from` line in
+`android/app/build.gradle`, and the `TsCodegen.cmake` and
+`tsCodegenModuleProvider` lines in `android/app/src/main/jni` (if that's all
+the jni folder has, delete the folder). Gradle caches autolinking until the
+lock files change, so after upgrading, delete
+`android/build/generated/autolinking` once.
 
 ## Typed specs and C++ modules
 
@@ -425,13 +420,16 @@ edited by hand, or no longer generated.
 - **CocoaPods and the locale.** With recent Ruby, `pod install` fails with an
   encoding error unless the shell's locale is UTF-8 (`export LANG=en_US.UTF-8`).
 
-## Files in this folder
+## Files
 
 | File | What |
 |---|---|
-| `generate.js` | The `ts-codegen` npm command: generate, `--watch`, `--verify`, `--check`. Builds the C++ generator when needed (`TS_CODEGEN_BUILD_DIR` points it at an existing build). |
+| `react-native.config.js`, `ts-codegen.podspec`, `android/` (repository root) | What React Native's autolinking reads: the Android library (generate task, generated Kotlin, `cpp/CMakeLists.txt` for the app's C++ modules) and the iOS pod (configures the app target at pod install) |
+| `generate.js` | The `ts-codegen` npm command: `init`, generate, `--watch`, `--verify`, `--check`. Builds the C++ generator when needed (`TS_CODEGEN_BUILD_DIR` points it at an existing build). |
+| `app-config.js` | Reads and checks the app's setup; every misstep's error message |
+| `init.js` | `ts-codegen init` |
+| `autolink.js` | Generation when React Native's CLI loads `react-native.config.js` (at `pod install`), before React Native's codegen reads the specs |
 | `watch.js` | The watcher behind `--watch` |
-| `ts-codegen.gradle` | Android: the generate task, Kotlin sources, `TS_CODEGEN_DIR` for CMake |
-| `TsCodegen.cmake` | Android: `ts_codegen_setup()`, which compiles the app's C++ modules and adds the generated headers |
-| `ts_codegen.rb` | iOS: `ts_codegen_generate!` and `ts_codegen_configure!` for the Podfile |
+| `ts_codegen.rb` | iOS: configures the app target (called by the pod's CocoaPods hook) |
+| `ios/TsCodegen.m` | The pod's one (empty) source file |
 | `test/generate.test.js` | Tests against a throwaway app (`npm test` at the repo root, or ctest `ToolsRn`) |

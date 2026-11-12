@@ -186,15 +186,18 @@ models::Catalog echoCatalog(jsi::Runtime &rt, models::Catalog catalog);
 
 ## Using it in a React Native app
 
-The repository is also an npm package, `ts-codegen`. An app installs it, writes
-its models and typed TurboModule specs in TypeScript, and the Android and iOS
-builds regenerate everything on every build:
+The repository is also an npm package, `ts-codegen`, and a React Native
+library: autolinking wires it into the app, so the setup is three commands and
+no edits to `Podfile`, `build.gradle`, CMake or `OnLoad.cpp`:
 
 ```sh
 npm install --save-dev file:<path to this repo>
-npx ts-codegen . --watch     # regenerate on save
-npx ts-codegen . --verify    # is anything out of sync?
+npx ts-codegen init          # package.json, folders, a working example
+cd ios && pod install
 ```
+
+After that the Android and iOS builds regenerate everything on every build.
+While you edit: `npx ts-codegen --watch`; before committing: `npx ts-codegen --verify`.
 
 Setup, typed specs, Kotlin and Swift modules, the watcher and the CI checks
 are in [`tools/rn/README.md`](tools/rn/README.md).
@@ -209,7 +212,7 @@ are in [`tools/rn/README.md`](tools/rn/README.md).
 | `cpp/include/{json,bridging,support}/` | Runtime headers the generated C++ includes |
 | `cpp/tests/` | GoogleTest suite, fixtures, and the Swift parity test |
 | `ts/src/models/` | Reference models (user profile, API response, app config, catalog), generated at build time |
-| `tools/rn/` | The React Native integration: `generate.js` (the `ts-codegen` npm command), `watch.js`, Gradle / CMake / CocoaPods hooks, tests |
+| `tools/rn/`, `react-native.config.js`, `ts-codegen.podspec`, `android/` | The React Native integration: the `ts-codegen` npm command (`init`, generate, watch, checks) and what React Native's autolinking links into an app |
 | `cmake/README.md` | Build options and cross builds |
 
 ## Tests and CI
