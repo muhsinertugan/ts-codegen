@@ -1,0 +1,281 @@
+// ===========================================================================
+// The Swift runtime that generated Swift code uses, written once per app:
+//   TsCodegen.swift  decoding the Foundation values React Native passes, Tuple2...,
+//                    Box, JSONValue, TypedPromise, TsCodegenError.
+//                    "@@" is replaced by swift.prefix.
+// The raw strings below are that source, verbatim.
+// ===========================================================================
+#include "generator/platform_emitters.hpp"
+#include "platform_common.hpp"
+
+namespace ts_codegen
+{
+    using platform::swiftFileHeader;
+
+    std::string generateSwiftRuntime(const SwiftOptions &options)
+    {
+        const std::string P = options.prefix;
+        std::string text = R"SW(/// A JS value that doesn't match the TypeScript type; `path` names where ("Order.lines[2].sku").
+public struct @@TsCodegenError: Error, CustomStringConvertible {
+    public let path: String
+    public let reason: String
+    public init(path: String, reason: String) { self.path = path; self.reason = reason }
+    public var description: String { "\(path): \(reason)" }
+}
+
+/// Reads the Foundation values React Native passes (NSDictionary, NSArray,
+/// NSString, NSNumber, NSNull). No React Native dependency.
+public enum @@TsCodegen {
+    public static func at(_ path: String, _ key: String) -> String { "\(path).\(key)" }
+    public static func at(_ path: String, _ index: Int) -> String { "\(path)[\(index)]" }
+
+    public static func isNull(_ value: Any?) -> Bool { value == nil || value is NSNull }
+
+    /// true/false arrive as NSNumber too; only a CFBoolean is a boolean.
+    public static func isBool(_ value: Any?) -> Bool {
+        guard let n = value as? NSNumber else { return false }
+        return CFGetTypeID(n) == CFBooleanGetTypeID()
+    }
+
+    public static func isNumber(_ value: Any?) -> Bool { value is NSNumber && !isBool(value) }
+
+    public static func describe(_ value: Any?) -> String {
+        if isNull(value) { return "null" }
+        if isBool(value) { return "a boolean (\((value as! NSNumber).boolValue))" }
+        if isNumber(value) { return "a number (\(value!))" }
+        if let s = value as? String { return "a string (\"\(s)\")" }
+        if value is [Any] { return "an array" }
+        if value is [String: Any] { return "an object" }
+        return "\(type(of: value!))"
+    }
+
+    public static func object(_ value: Any?, _ path: String) throws -> [String: Any] {
+        guard let m = value as? [String: Any] else {
+            throw @@TsCodegenError(path: path, reason: "expected an object, got \(describe(value))")
+        }
+        return m
+    }
+
+    public static func string(_ value: Any?, _ path: String) throws -> String {
+        guard let s = value as? String else { throw @@TsCodegenError(path: path, reason: "expected a string, got \(describe(value))") }
+        return s
+    }
+
+    public static func number(_ value: Any?, _ path: String) throws -> Double {
+        guard isNumber(value), let n = value as? NSNumber else {
+            throw @@TsCodegenError(path: path, reason: "expected a number, got \(describe(value))")
+        }
+        return n.doubleValue
+    }
+
+    public static func bool(_ value: Any?, _ path: String) throws -> Bool {
+        guard isBool(value), let n = value as? NSNumber else {
+            throw @@TsCodegenError(path: path, reason: "expected a boolean, got \(describe(value))")
+        }
+        return n.boolValue
+    }
+
+    public static func stringOrNumber(_ value: Any?, _ path: String) throws -> Any {
+        if let s = value as? String { return s }
+        if isNumber(value), let n = value as? NSNumber { return n.doubleValue }
+        throw @@TsCodegenError(path: path, reason: "expected a string or a number, got \(describe(value))")
+    }
+
+    public static func numberOrString(_ key: String) -> Any { Double(key) ?? key }
+
+    /// A required key must be present (its value may still be null for `T | null`).
+    public static func required(_ map: [String: Any], _ key: String, _ path: String) throws -> Any? {
+        guard let v = map[key] else { throw @@TsCodegenError(path: at(path, key), reason: "required field is missing") }
+        return v
+    }
+
+    /// Absent and null both mean "no value".
+    public static func optional<T>(_ value: Any?, _ decode: (Any) throws -> T) rethrows -> T? {
+        guard !isNull(value), let v = value else { return nil }
+        return try decode(v)
+    }
+
+    public static func list<T>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> T) throws -> [T] {
+        guard let a = value as? [Any] else { throw @@TsCodegenError(path: path, reason: "expected an array, got \(describe(value))") }
+        return try a.enumerated().map { i, e in try decode(e, at(path, i)) }
+    }
+
+    public static func tuple<T>(_ value: Any?, _ path: String, _ size: Int, _ build: ([Any]) throws -> T) throws -> T {
+        guard let a = value as? [Any] else {
+            throw @@TsCodegenError(path: path, reason: "expected an array of \(size) (tuple), got \(describe(value))")
+        }
+        guard a.count == size else {
+            throw @@TsCodegenError(path: path, reason: "expected an array of \(size) elements (tuple), got \(a.count)")
+        }
+        return try build(a)
+    }
+
+    public static func stringMap<V>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> V) throws -> [String: V] {
+        var out: [String: V] = [:]
+        for (k, e) in try object(value, path) { out[k] = try decode(e, at(path, k)) }
+        return out
+    }
+
+    public static func numberMap<V>(_ value: Any?, _ path: String, _ decode: (Any?, String) throws -> V) throws -> [Double: V] {
+        var out: [Double: V] = [:]
+        for (k, e) in try object(value, path) { out[try keyNumber(k, at(path, k))] = try decode(e, at(path, k)) }
+        return out
+    }
+
+    public static func enumMap<K: Hashable, V>(_ value: Any?, _ path: String, _ key: (String, String) throws -> K,
+                                               _ decode: (Any?, String) throws -> V) throws -> [K: V] {
+        var out: [K: V] = [:]
+        for (k, e) in try object(value, path) { out[try key(k, at(path, k))] = try decode(e, at(path, k)) }
+        return out
+    }
+
+    public static func encodeMap<K, V>(_ map: [K: V], _ key: (K) -> String, _ value: (V) -> Any) -> [String: Any] {
+        var out: [String: Any] = [:]
+        for (k, v) in map { out[key(k)] = value(v) }
+        return out
+    }
+
+    /// JS turns a number key into its shortest text ("1", "1.5").
+    public static func numberKey(_ key: Double) -> String {
+        key == key.rounded() && abs(key) < 1e15 ? String(Int64(key)) : String(key)
+    }
+
+    public static func anyKey(_ key: Any) -> String {
+        if let d = key as? Double { return numberKey(d) }
+        return "\(key)"
+    }
+
+    public static func keyNumber(_ key: String, _ path: String) throws -> Double {
+        guard let d = Double(key) else { throw @@TsCodegenError(path: path, reason: "Record key \"\(key)\" is not a number") }
+        return d
+    }
+
+    public static func sameValue(_ a: Any?, _ b: Any) -> Bool {
+        if isBool(a) || isBool(b) { return isBool(a) && isBool(b) && (a as! NSNumber).boolValue == (b as! NSNumber).boolValue }
+        if isNumber(a), isNumber(b) { return (a as! NSNumber).doubleValue == (b as! NSNumber).doubleValue }
+        if let x = a as? String, let y = b as? String { return x == y }
+        return false
+    }
+
+    public static func constant(_ map: [String: Any], _ key: String, _ expected: Any, _ path: String) throws {
+        let actual = try required(map, key, path)
+        if !sameValue(actual, expected) {
+            throw @@TsCodegenError(path: at(path, key), reason: "expected \(expected), got \(describe(actual))")
+        }
+    }
+
+    public static func orNull(_ value: Any?) -> Any { value ?? NSNull() }
+
+    /// React Native callbacks fire once; a second call is logged instead of crashing.
+    public static func once(_ method: String, _ name: String, _ callback: @escaping ([Any]) -> Void) -> ([Any]) -> Void {
+        let lock = NSLock()
+        var used = false
+        return { args in
+            lock.lock()
+            let first = !used
+            used = true
+            lock.unlock()
+            if first { callback(args) } else {
+                NSLog("TsCodegen %@: callback '%@' called more than once; use an event for repeated notifications", method, name)
+            }
+        }
+    }
+}
+
+/// A heap-allocated value: lets a struct (indirectly) contain itself.
+public final class @@Box<T> {
+    public let value: T
+    public init(_ value: T) { self.value = value }
+}
+
+extension @@Box: Equatable where T: Equatable {
+    public static func == (a: @@Box<T>, b: @@Box<T>) -> Bool { a.value == b.value }
+}
+
+public struct @@Tuple2<A, B> {
+    public var first: A, second: B
+    public init(_ first: A, _ second: B) { self.first = first; self.second = second }
+}
+extension @@Tuple2: Equatable where A: Equatable, B: Equatable {}
+
+public struct @@Tuple3<A, B, C> {
+    public var first: A, second: B, third: C
+    public init(_ first: A, _ second: B, _ third: C) { self.first = first; self.second = second; self.third = third }
+}
+extension @@Tuple3: Equatable where A: Equatable, B: Equatable, C: Equatable {}
+
+public struct @@Tuple4<A, B, C, D> {
+    public var first: A, second: B, third: C, fourth: D
+    public init(_ first: A, _ second: B, _ third: C, _ fourth: D) {
+        self.first = first; self.second = second; self.third = third; self.fourth = fourth
+    }
+}
+extension @@Tuple4: Equatable where A: Equatable, B: Equatable, C: Equatable, D: Equatable {}
+
+/// `unknown` / `any`: any JSON-shaped value.
+public indirect enum @@JSONValue: Equatable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case string(String)
+    case array([@@JSONValue])
+    case object([String: @@JSONValue])
+
+    public static func fromJs(_ value: Any?, _ path: String) throws -> @@JSONValue {
+        if @@TsCodegen.isNull(value) { return .null }
+        if @@TsCodegen.isBool(value) { return .bool((value as! NSNumber).boolValue) }
+        if @@TsCodegen.isNumber(value) { return .number((value as! NSNumber).doubleValue) }
+        if let s = value as? String { return .string(s) }
+        if let a = value as? [Any] { return .array(try a.enumerated().map { i, e in try fromJs(e, @@TsCodegen.at(path, i)) }) }
+        if let m = value as? [String: Any] {
+            var out: [String: @@JSONValue] = [:]
+            for (k, e) in m { out[k] = try fromJs(e, @@TsCodegen.at(path, k)) }
+            return .object(out)
+        }
+        throw @@TsCodegenError(path: path, reason: "not a JSON value: \(@@TsCodegen.describe(value))")
+    }
+
+    public func toJs() -> Any {
+        switch self {
+        case .null: return NSNull()
+        case .bool(let b): return b
+        case .number(let n): return n
+        case .string(let s): return s
+        case .array(let a): return a.map { $0.toJs() }
+        case .object(let m): return m.mapValues { $0.toJs() }
+        }
+    }
+}
+
+/// A Promise resolved with a typed value.
+public final class @@TypedPromise<T> {
+    private let resolveBlock: (Any?) -> Void
+    private let rejectBlock: (String?, String?, Error?) -> Void
+    private let encode: (T) -> Any
+
+    public init(resolve: @escaping (Any?) -> Void, reject: @escaping (String?, String?, Error?) -> Void,
+                encode: @escaping (T) -> Any) {
+        resolveBlock = resolve
+        rejectBlock = reject
+        self.encode = encode
+    }
+
+    public func resolve(_ value: T) { resolveBlock(encode(value)) }
+    public func reject(_ code: String, _ message: String, _ error: Error? = nil) { rejectBlock(code, message, error) }
+}
+)SW";
+        std::string out;
+        for (std::size_t i = 0; i < text.size(); ++i)
+        {
+            if (text.compare(i, 2, "@@") == 0)
+            {
+                out += P;
+                ++i;
+            }
+            else
+                out += text[i];
+        }
+        return swiftFileHeader("the ts-codegen runtime") + out;
+    }
+
+} // namespace ts_codegen

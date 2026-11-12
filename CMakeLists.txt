@@ -91,7 +91,9 @@ add_library(ts_codegen_lib STATIC
   cpp/src/generator/bridging_emitter.cpp
   cpp/src/generator/module_emitter.cpp
   cpp/src/generator/kotlin_emitter.cpp
+  cpp/src/generator/kotlin_runtime.cpp
   cpp/src/generator/swift_emitter.cpp
+  cpp/src/generator/swift_runtime.cpp
   cpp/src/generator/source_stamp.cpp)
 target_include_directories(ts_codegen_lib PUBLIC
   "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")

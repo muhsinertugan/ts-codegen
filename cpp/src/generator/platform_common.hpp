@@ -156,4 +156,17 @@ namespace ts_codegen::platform
         return str && num ? "mixed" : num ? "number" : "string";
     }
 
+    // First lines of every generated Swift / Kotlin file.
+    inline std::string swiftFileHeader(const std::string &source)
+    {
+        return "// AUTO-GENERATED from " + source + " by ts-codegen - do not edit by hand.\nimport Foundation\n\n";
+    }
+
+    inline std::string kotlinFileHeader(const std::string &package, const std::string &source)
+    {
+        return "// AUTO-GENERATED from " + source + " by ts-codegen - do not edit by hand.\n"
+               "@file:Suppress(\"unused\", \"RedundantVisibilityModifier\")\n\n"
+               "package " + package + "\n\n";
+    }
+
 } // namespace ts_codegen::platform
