@@ -244,9 +244,8 @@ int main(int argc, char **argv)
         nativeOut = outDir;
     if (inputs.empty())
     {
-        // Every model file in the folder, minus the contract helpers that live
-        // beside them (they declare TS-side schema types, not models).
-        const std::vector<std::string> notModels = {"index.ts", "model-schemas.ts", "supported-subset.ts"};
+        // Every model file in the folder except index.ts, which only re-exports.
+        const std::vector<std::string> notModels = {"index.ts"};
         for (const fs::directory_entry &entry : fs::directory_iterator(modelsDir))
         {
             const fs::path &p = entry.path();

@@ -14,9 +14,11 @@ cmake -S . -B build && cmake --build build && ctest --test-dir build
 ## Phase 2 — TypeScript Model Extraction (Jun 10 – Jun 28)
 The "contract": supported TS subset + gold-standard reference models. The TS
 files are the only source of truth; their C++ counterparts are generated.
-- `ts/src/models/supported-subset.ts` — allowed types and TS→C++ mapping
-- `ts/src/models/model-schemas.ts` — extracted schema for each gold model
-- `ts/src/models/{user-profile,api-response,app-config}.ts` — gold standard
+- `ts/src/models/{user-profile,api-response,app-config,catalog}.ts` — gold standard
+- The supported subset and its TS→C++ mapping: the table in *Phase E* below.
+  (Phase 2 kept a hand-written TS copy of the mapping and of each model's
+  schema; it was removed once the generator itself became the contract,
+  since nothing kept the copy in sync with it.)
 
 ```sh
 cd ts && npm install && npm run typecheck && npm test
@@ -30,7 +32,7 @@ subset; Phase E replaced that with a real parser (see below).
 - `cpp/include/generator/` + `cpp/src/generator/` — schema, TS parser +
   lowering, and the emitters (built as the `codegen_lib` static library)
 - `cpp/src/main.cpp` — the `codegen_cli` CLI; with no arguments it generates
-  every model in `ts/src/models/` (skipping the contract helper files)
+  every model in `ts/src/models/` (except the re-exporting `index.ts`)
 - `cpp/tests/test_generator.cpp` — parser, type-mapping, and emitter tests
 - **Generated at build time, never hand-written**: the build runs
   `codegen_cli` into `build/generated/models/` whenever a model `.ts` file or
