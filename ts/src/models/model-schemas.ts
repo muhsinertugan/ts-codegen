@@ -137,9 +137,76 @@ export const ENUM_SCHEMAS: ModelSchema[] = [
   RESPONSE_STATUS_SCHEMA,
 ];
 
-/** Complete contract: enums + nested structs + top-level models. */
+// --- Stress-test model (catalog.ts): the harder combinations ---------------
+const rec = (name: string, keyType: string, tsType: string, optional = false) => ({
+  name,
+  tsType,
+  category: "map" as const,
+  optional,
+  isArray: false,
+  keyType,
+});
+
+export const STOCK_ZONE_SCHEMA: ModelSchema = {
+  name: "StockZone",
+  cppKind: "enum class",
+  fields: [e("Front"), e("Back"), e("Overflow")],
+};
+
+export const SHELF_LEVEL_SCHEMA: ModelSchema = {
+  name: "ShelfLevel",
+  cppKind: "enum class",
+  fields: [e("Floor"), e("Middle"), e("Top")],
+};
+
+export const DIMENSIONS_SCHEMA: ModelSchema = {
+  name: "Dimensions",
+  cppKind: "struct",
+  fields: [
+    f("widthCm", "number", "primitive"),
+    f("heightCm", "number", "primitive"),
+    f("depthCm", "number", "primitive"),
+  ],
+};
+
+export const PRODUCT_SCHEMA: ModelSchema = {
+  name: "Product",
+  cppKind: "struct",
+  fields: [
+    f("sku", "string", "primitive"),
+    f("name", "string", "primitive"),
+    f("dimensions", "Dimensions", "model"),
+    f("zones", "StockZone", "array", false, true),
+    f("shelf", "ShelfLevel", "enum"),
+    f("discountPct", "number", "primitive", true),
+  ],
+};
+
+export const CATALOG_SCHEMA: ModelSchema = {
+  name: "Catalog",
+  cppKind: "struct",
+  fields: [
+    f("catalogId", "string", "primitive"),
+    f("products", "Product", "array", false, true),
+    rec("stockBySku", "string", "number"),
+    rec("zoneCapacity", "StockZone", "number"),
+    rec("capacityByShelf", "ShelfLevel", "number", true),
+    f("featuredSkus", "string", "array", true, true),
+  ],
+};
+
+export const STRESS_SCHEMAS: ModelSchema[] = [
+  STOCK_ZONE_SCHEMA,
+  SHELF_LEVEL_SCHEMA,
+  DIMENSIONS_SCHEMA,
+  PRODUCT_SCHEMA,
+  CATALOG_SCHEMA,
+];
+
+/** Complete contract: enums + nested structs + top-level models + stress test. */
 export const ALL_SCHEMAS: ModelSchema[] = [
   ...ENUM_SCHEMAS,
   ...NESTED_SCHEMAS,
   ...GOLD_STANDARD,
+  ...STRESS_SCHEMAS,
 ];

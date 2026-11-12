@@ -26,6 +26,15 @@ describe("supported subset mapping", () => {
       fieldToCpp({ name: "ttl", tsType: "number", category: "primitive", optional: true, isArray: false }),
     ).toBe("std::optional<double>");
   });
+
+  it("maps Record<K, V> the same way the C++ emitter does", () => {
+    const rec = (keyType: string, tsType: string, optional = false) =>
+      fieldToCpp({ name: "m", tsType, category: "map", optional, isArray: false, keyType });
+    expect(rec("string", "number")).toBe("std::unordered_map<std::string, double>");
+    expect(rec("number", "string")).toBe("std::unordered_map<double, std::string>");
+    expect(rec("StockZone", "number")).toBe("std::map<StockZone, double>");
+    expect(rec("ShelfLevel", "number", true)).toBe("std::optional<std::map<ShelfLevel, double>>");
+  });
 });
 
 describe("gold-standard schemas (the contract)", () => {
@@ -50,8 +59,12 @@ describe("gold-standard schemas (the contract)", () => {
     for (const model of ALL_SCHEMAS) {
       if (model.cppKind === "enum class") continue; // fields are members, not refs
       for (const field of model.fields) {
-        if (field.category === "enum" || field.category === "model") {
-          expect(known.has(field.tsType)).toBe(true);
+        const refs: string[] = [];
+        if (field.category === "enum" || field.category === "model") refs.push(field.tsType);
+        if (field.category === "map") refs.push(field.tsType, field.keyType ?? "");
+        for (const ref of refs) {
+          const isPrimitive = (SUPPORTED_PRIMITIVES as readonly string[]).includes(ref);
+          expect(isPrimitive || known.has(ref)).toBe(true);
         }
       }
     }
@@ -90,7 +103,7 @@ describe("gold-standard reference models compile", () => {
 
   it("constructs an AppConfig", () => {
     const cfg: AppConfig = {
-      appName: "Sisal",
+      appName: "Acme",
       buildNumber: 2026,
       defaultLocale: "tr-TR",
       flags: { darkMode: true, betaSearch: false },

@@ -1,54 +1,149 @@
 #pragma once
 // ===========================================================================
-// Phase 3 — schema types shared by the parser and the emitter.
-// Mirrors the TypeScript `ModelSchema` contract (ts/src/models/…) so the two
-// sides describe the same data the exact same way.
+// Schema types shared by the parser and the emitters.
+//
+// Phase E: a field's type is a recursive `TypeRef` (not a flat name + flags),
+// so anything TypeScript can nest — `Record<string, Item[]>[]`,
+// `(A | B)[]`, `[number, number][]`, `Page<Product>` — has an exact C++
+// counterpart. The parser lowers every TS construct it understands (utility
+// types, unions, literals, generics, ...) into this small vocabulary:
+//
+//   Primitive  string | number | boolean      -> std::string | double | bool
+//   Named      enum / struct / alias / template instantiation
+//   TypeParam  T inside a generic struct      -> template parameter
+//   Array      T[]                            -> std::vector<T>
+//   Map        Record<K, V> / { [k: K]: V }   -> std::unordered_map / std::map
+//   Optional   x?: T, T | null                -> std::optional<T>
+//   Variant    A | B (non-literal union)      -> std::variant<A, B>
+//   Tuple      [A, B]                         -> models::support::Tuple<A, B>
+//   Box        recursive member               -> models::support::Box<T>
+//   Json       any / unknown / object         -> nlohmann::json
 // ===========================================================================
+#include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace codegen_cli
 {
 
-    // How a single field is stored once extracted from TypeScript.
-    enum class FieldCategory
+    // A TS literal type ("circle", 42, true) — an enum member's or a
+    // constant field's value on the wire.
+    struct Literal
     {
-        Primitive, // string | number | boolean
-        Enum,      // reference to an enum defined in the same source
-        Model,     // reference to another interface/struct
-        Array,     // T[] / Array<T> — element type kept in `tsType`
-        Map        // Record<K, V> — key in `keyType`, value in `tsType`
+        enum class Kind
+        {
+            String,
+            Number,
+            Boolean
+        };
+        Kind kind = Kind::String;
+        std::string text; // decoded string | normalized number text | "true"/"false"
+
+        bool operator==(const Literal &o) const { return kind == o.kind && text == o.text; }
+        bool operator!=(const Literal &o) const { return !(*this == o); }
     };
 
-    // The kind of C++ symbol a model becomes.
-    enum class CppKind
+    struct TypeRef
     {
-        Struct,
-        EnumClass
+        enum class Kind
+        {
+            Primitive, // name: "string" | "number" | "boolean"
+            Named,     // name: enum/struct/alias name; args: template arguments
+            TypeParam, // name: the parameter (inside a generic struct)
+            Array,     // args: [element]
+            Map,       // args: [key, value]; key is Primitive string/number or a Named enum
+            Optional,  // args: [inner]
+            Variant,   // args: alternatives; name: discriminant property ("" = by JS/JSON kind)
+            Tuple,     // args: elements
+            Box,       // args: [inner] — indirection that breaks a recursive by-value cycle
+            Json       // any / unknown / object
+        };
+        Kind kind = Kind::Primitive;
+        std::string name;
+        std::vector<TypeRef> args;
+        std::string label; // Variant: name used in error messages (alias or context name)
     };
+
+    inline TypeRef makePrimitive(std::string name) { return {TypeRef::Kind::Primitive, std::move(name), {}, {}}; }
+    inline TypeRef makeNamed(std::string name, std::vector<TypeRef> args = {})
+    {
+        return {TypeRef::Kind::Named, std::move(name), std::move(args), {}};
+    }
+    inline TypeRef makeWrapper(TypeRef::Kind kind, TypeRef inner) { return {kind, "", {std::move(inner)}, {}}; }
+    inline TypeRef makeMap(TypeRef key, TypeRef value)
+    {
+        return {TypeRef::Kind::Map, "", {std::move(key), std::move(value)}, {}};
+    }
 
     struct FieldSchema
     {
-        std::string name;
-        std::string tsType; // element/value type name (never the [] / optional wrapper)
-        FieldCategory category = FieldCategory::Primitive;
-        bool optional = false; // x?: T  -> std::optional<T>
-        bool isArray = false;  // T[]    -> std::vector<T>
-        std::string keyType{}; // Record<K, V>: the K type (empty otherwise)
+        std::string name;    // TS property name: the JSON / JS key (enums: the TS member name)
+        std::string cppName; // C++ identifier (sanitized: `class` -> `class_`, `content-type` -> `content_type`)
+        TypeRef type;        // complete C++ type, std::optional already applied
+        // x?: T — the key may be absent: omitted when empty. A required
+        // `x: T | null` is also std::optional, but is written as null.
+        bool optional = false;
+        // `kind: "circle"` — a single-literal type isn't stored in the struct;
+        // it is always this value on the wire (and checked on the way in).
+        std::optional<Literal> constant;
 
-        // Only meaningful when this FieldSchema is an *enum member* (i.e. one of
-        // an enum ModelSchema's `fields`): the member's original TS string-enum
-        // literal (`Free = "free"` -> "free"), used as the JSON wire value so
-        // serialization matches what the TS side actually sends. Falls back to
-        // the member name when the source enum has no explicit string value.
+        // Enum members only: the value TS puts on the wire (`Free = "free"` ->
+        // "free"; numeric members incl. TS auto-increment -> "0", "1", "5").
         std::string wireValue{};
+        bool wireIsNumber = false;
+    };
+
+    enum class CppKind
+    {
+        Struct,
+        EnumClass,
+        Alias // using Name = <aliasOf>;
     };
 
     struct ModelSchema
     {
         std::string name;
         CppKind cppKind = CppKind::Struct;
-        std::vector<FieldSchema> fields; // for enums: fields are the members
+        std::vector<FieldSchema> fields; // struct fields, or enum members
+        // Generic interfaces / object aliases become class templates.
+        std::vector<std::string> typeParams;
+        std::vector<std::optional<TypeRef>> typeParamDefaults;
+        TypeRef aliasOf;    // CppKind::Alias only
+        std::string origin; // where a synthesized type came from, e.g. "Partial<User>"
+    };
+
+    // --- TurboModule specs (Phase F) -------------------------------------------
+    // A typed spec file (`export interface Spec extends TurboModule { ... }`)
+    // whose methods use the model types directly. The generator derives from
+    // it the loose spec React Native's codegen can read, a typed TS wrapper,
+    // and a C++ base class whose methods take/return the model types.
+
+    struct ParamSchema
+    {
+        std::string name;
+        bool optional = false;  // `x?: T` / `T | null`: std::optional<...> in C++
+        bool callback = false;  // `(a: A) => void`: AsyncCallback<A> in C++
+        TypeRef type;           // the value type (callbacks: unused)
+        std::vector<TypeRef> callbackArgs;
+        std::vector<std::string> callbackArgNames;
+    };
+
+    struct MethodSchema
+    {
+        std::string name;
+        std::vector<ParamSchema> params;
+        std::optional<TypeRef> returns; // nullopt: void
+        bool promise = false;           // Promise<T>: AsyncPromise<T> in C++
+        // `/** @passthrough */`: React Native's own types in the loose spec, so the
+        // method keeps its existing native signature (no Kotlin/Swift adapter).
+        bool passthrough = false;
+    };
+
+    struct ModuleSchema
+    {
+        std::string name; // the TurboModule name = spec file name (NativeTypeConf)
+        std::vector<MethodSchema> methods;
     };
 
 } // namespace codegen_cli
