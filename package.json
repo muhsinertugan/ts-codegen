@@ -1,0 +1,18 @@
+{
+  "name": "typed-native",
+  "version": "0.1.0",
+  "private": true,
+  "description": "TypeScript-typed TurboModules for React Native: generates C++, Kotlin and Swift models and typed module bases from the app's TS types. Install into an app with `npm i -D file:<path to this repo>`; see tools/rn/README.md.",
+  "bin": {
+    "typed-native": "tools/rn/generate.js"
+  },
+  "scripts": {
+    "test": "node --test tools/rn/test/generate.test.js"
+  },
+  "dependencies": {
+    "chokidar": "4.0.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

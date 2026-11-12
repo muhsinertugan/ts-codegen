@@ -1,0 +1,37 @@
+// ===========================================================================
+// Phase F — typed-native for Android. In android/app/build.gradle, after the
+// com.android.application plugin (node finds the installed typed-native
+// package, like React Native's own Gradle setup does):
+//
+//   apply from: new File(["node", "--print",
+//       "require.resolve('typed-native/tools/rn/typed-native.gradle')"].execute(null, rootDir).text.trim())
+//
+// Runs generate.js (models -> C++/Kotlin/Swift, typed specs -> loose specs +
+// typed modules + C++ bases / Kotlin interfaces) before React Native's codegen
+// reads the specs and before the native build compiles the modules, and adds
+// the generated Kotlin to the app's sources. It also passes this folder to
+// the app's CMake as TYPED_NATIVE_DIR, so CMakeLists.txt can
+// include(${TYPED_NATIVE_DIR}/TypedNative.cmake) without a path of its own.
+// ===========================================================================
+def typedNativeTools = buildscript.sourceFile.parentFile
+def typedNativeScript = new File(typedNativeTools, "generate.js")
+def typedNativeApp = file("${rootDir}/..")
+
+android.defaultConfig.externalNativeBuild.cmake.arguments.add("-DTYPED_NATIVE_DIR=${typedNativeTools.absolutePath}".toString())
+
+// Generated Kotlin (typedNative.kotlin) is compiled with the app module.
+def typedNativeConfig = new groovy.json.JsonSlurper().parse(new File(typedNativeApp, "package.json")).typedNative ?: [:]
+if (typedNativeConfig.kotlin) {
+    android.sourceSets.main.java.srcDirs += new File(typedNativeApp, typedNativeConfig.kotlin.out ?: "native/generated/kotlin")
+}
+
+tasks.register("typedNativeGenerate", Exec) {
+    group = "react"
+    description = "Generates typed C++ models and TurboModule specs from the app's TypeScript"
+    workingDir typedNativeApp
+    commandLine "node", typedNativeScript.absolutePath, typedNativeApp.absolutePath
+}
+
+tasks.matching { it.name == "preBuild" || it.name.startsWith("generateCodegen") }.configureEach {
+    dependsOn("typedNativeGenerate")
+}
