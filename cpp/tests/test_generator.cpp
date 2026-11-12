@@ -22,6 +22,7 @@
 #include "generator/parser.hpp"
 #include "generator/platform_emitters.hpp"
 #include "generator/source_stamp.hpp"
+#include "generator/type_utils.hpp"
 
 namespace fs = std::filesystem;
 using namespace codegen_cli;
@@ -1017,4 +1018,21 @@ TEST(Platform, PassthroughRejectsWhatRnCantExpress)
     )");
     EXPECT_TRUE(hasError(f.result, "NativeTest.bad: @passthrough parameter 'byKey' uses Record / index signature")) << errorsOf(f.result);
     EXPECT_TRUE(hasError(f.result, "@passthrough parameter 'pair' uses a tuple"));
+}
+
+TEST(TypeUtils, StripTsExtensionAndHasData)
+{
+    EXPECT_EQ(stripTsExtension("dir/user-profile.ts"), "dir/user-profile");
+    EXPECT_EQ(stripTsExtension("Native.tsx"), "Native");
+    EXPECT_EQ(stripTsExtension("globals.d.ts"), "globals");
+    EXPECT_EQ(stripTsExtension("readme.md"), "readme.md");
+    EXPECT_EQ(stripTsExtension(".ts"), ".ts"); // nothing would be left
+
+    const std::vector<ModelSchema> s = parseModels(R"(
+        export interface Circle { kind: "circle"; r: number; }
+        export interface Marker { kind: "marker"; }
+    )");
+    ASSERT_EQ(s.size(), 2u);
+    EXPECT_TRUE(hasData(s[0]));
+    EXPECT_FALSE(hasData(s[1])); // only a fixed literal
 }

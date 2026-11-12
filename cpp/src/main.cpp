@@ -31,6 +31,7 @@
 #include "generator/platform_emitters.hpp"
 #include "generator/parser.hpp"
 #include "generator/source_stamp.hpp"
+#include "generator/type_utils.hpp"
 
 namespace fs = std::filesystem;
 
@@ -62,14 +63,7 @@ namespace
     // user-profile.ts -> user_profile (.hpp / .bridging.hpp)
     std::string headerStem(const fs::path &tsFile)
     {
-        std::string stem = tsFile.filename().string();
-        for (const char *ext : {".d.ts", ".tsx", ".ts"})
-            if (stem.size() > std::string(ext).size() &&
-                stem.compare(stem.size() - std::string(ext).size(), std::string::npos, ext) == 0)
-            {
-                stem.resize(stem.size() - std::string(ext).size());
-                break;
-            }
+        std::string stem = codegen_cli::stripTsExtension(tsFile.filename().string());
         std::replace(stem.begin(), stem.end(), '-', '_');
         std::replace(stem.begin(), stem.end(), '.', '_');
         return stem;
@@ -373,10 +367,8 @@ int main(int argc, char **argv)
             const std::string name = codegen_cli::moduleBaseName(module);
             auto importPath = [](const fs::path &from, const fs::path &to)
             {
-                std::string rel = fs::relative(to, fs::absolute(from).lexically_normal()).generic_string();
-                for (const char *ext : {".tsx", ".ts"})
-                    if (rel.size() > std::string(ext).size() && rel.compare(rel.size() - std::string(ext).size(), std::string::npos, ext) == 0)
-                        rel.resize(rel.size() - std::string(ext).size());
+                const std::string rel = codegen_cli::stripTsExtension(
+                    fs::relative(to, fs::absolute(from).lexically_normal()).generic_string());
                 return rel.rfind("../", 0) == 0 ? rel : "./" + rel;
             };
             const fs::path wrapperDir = fs::absolute(wrapperOut).lexically_normal();

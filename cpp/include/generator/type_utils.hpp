@@ -70,4 +70,10 @@ namespace codegen_cli
     // Calls `visit` on `type` and every type nested inside it.
     void forEachType(const TypeRef &type, const std::function<void(const TypeRef &)> &visit);
 
+    // Whether a struct has any field that isn't a fixed literal (kind: "circle").
+    bool hasData(const ModelSchema &s);
+
+    // "dir/user-profile.ts" -> "dir/user-profile" (also .tsx and .d.ts).
+    std::string stripTsExtension(const std::string &path);
+
 } // namespace codegen_cli

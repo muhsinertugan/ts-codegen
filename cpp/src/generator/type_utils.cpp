@@ -443,4 +443,20 @@ namespace codegen_cli
             forEachType(arg, visit);
     }
 
+    bool hasData(const ModelSchema &s)
+    {
+        for (const FieldSchema &f : s.fields)
+            if (!f.constant)
+                return true;
+        return false;
+    }
+
+    std::string stripTsExtension(const std::string &path)
+    {
+        for (const std::string ext : {".d.ts", ".tsx", ".ts"})
+            if (path.size() > ext.size() && path.compare(path.size() - ext.size(), ext.size(), ext) == 0)
+                return path.substr(0, path.size() - ext.size());
+        return path;
+    }
+
 } // namespace codegen_cli

@@ -112,14 +112,6 @@ namespace codegen_cli
 
         // --- structs -------------------------------------------------------
 
-        bool hasData(const ModelSchema &s)
-        {
-            for (const FieldSchema &f : s.fields)
-                if (!f.constant)
-                    return true;
-            return false;
-        }
-
         std::string fromJsSignature(const ModelSchema &s, const std::string &type, const std::string &owner)
         {
             const bool any = !s.fields.empty();

@@ -1833,14 +1833,7 @@ namespace codegen_cli
 
             static std::string fileStem(const std::string &path)
             {
-                std::string name = path.substr(path.find_last_of('/') + 1);
-                for (const char *ext : {".d.ts", ".tsx", ".ts"})
-                {
-                    const std::string e = ext;
-                    if (name.size() > e.size() && name.compare(name.size() - e.size(), e.size(), e) == 0)
-                        return name.substr(0, name.size() - e.size());
-                }
-                return name;
+                return stripTsExtension(path.substr(path.find_last_of('/') + 1));
             }
 
             // The non-null part of `T | null | undefined` (nullptr if there's

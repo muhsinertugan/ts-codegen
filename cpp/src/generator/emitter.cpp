@@ -71,14 +71,6 @@ namespace codegen_cli
             }
         }
 
-        bool hasData(const ModelSchema &s)
-        {
-            for (const FieldSchema &f : s.fields)
-                if (!f.constant)
-                    return true;
-            return false;
-        }
-
         // A member named like a type it uses (`Status Status;`) would hide that
         // type for later members, so such a struct spells types models::X.
         std::string typePrefixFor(const ModelSchema &s)

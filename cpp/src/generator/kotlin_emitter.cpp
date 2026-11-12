@@ -449,17 +449,7 @@ namespace codegen_cli
 
     std::string platformFileStem(const std::string &path)
     {
-        std::string name = path.substr(path.find_last_of('/') + 1);
-        for (const char *ext : {".d.ts", ".tsx", ".ts"})
-        {
-            const std::string e = ext;
-            if (name.size() > e.size() && name.compare(name.size() - e.size(), e.size(), e) == 0)
-            {
-                name.resize(name.size() - e.size());
-                break;
-            }
-        }
-        return pascalCase(name);
+        return pascalCase(stripTsExtension(path.substr(path.find_last_of('/') + 1)));
     }
 
     std::string generateKotlinModels(const std::vector<ModelSchema> &schemas, const SchemaLookup &lookup,
