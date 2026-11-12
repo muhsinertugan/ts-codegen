@@ -1,0 +1,159 @@
+#pragma once
+// Helpers shared by the Kotlin and Swift emitters (internal).
+#include <cctype>
+#include <functional>
+#include <map>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "generator/schema.hpp"
+#include "generator/type_utils.hpp"
+
+namespace codegen_cli::platform
+{
+
+    inline bool isIdentifier(const std::string &s)
+    {
+        if (s.empty() || !(std::isalpha(static_cast<unsigned char>(s[0])) || s[0] == '_'))
+            return false;
+        for (const char c : s)
+            if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_'))
+                return false;
+        return true;
+    }
+
+    inline std::string lowerFirst(std::string s)
+    {
+        if (!s.empty())
+            s[0] = static_cast<char>(std::tolower(static_cast<unsigned char>(s[0])));
+        return s;
+    }
+
+    // A member / field name in the target language: the TS name when it is a
+    // valid identifier (quoted if it's a keyword), otherwise its camelCase form.
+    inline std::string memberName(const std::string &tsName, const std::set<std::string> &keywords,
+                                  const char *quote, bool pascal)
+    {
+        std::string name = isIdentifier(tsName) ? tsName : pascalCase(tsName);
+        if (!pascal && !isIdentifier(tsName))
+            name = lowerFirst(name);
+        if (keywords.count(name) != 0)
+            return std::string(quote) + name + quote;
+        return name;
+    }
+
+    inline const ModelSchema *aliasTarget(const TypeRef &t, const SchemaLookup &lookup)
+    {
+        if (t.kind != TypeRef::Kind::Named)
+            return nullptr;
+        const ModelSchema *s = lookup(t.name);
+        return s && s->cppKind == CppKind::Alias ? s : nullptr;
+    }
+
+    // Template arguments with the struct's defaults filled in (Kotlin and
+    // Swift generics have no default arguments).
+    inline std::vector<TypeRef> filledArgs(const TypeRef &named, const SchemaLookup &lookup)
+    {
+        std::vector<TypeRef> args = named.args;
+        if (const ModelSchema *s = lookup(named.name))
+            for (std::size_t i = args.size(); i < s->typeParams.size(); ++i)
+                if (i < s->typeParamDefaults.size() && s->typeParamDefaults[i])
+                    args.push_back(*s->typeParamDefaults[i]);
+        return args;
+    }
+
+    // Name of the sealed interface / enum a union becomes: its label (the
+    // alias it was declared as, or the field it appeared in).
+    inline std::string variantName(const TypeRef &v)
+    {
+        return v.label.empty() ? "Union" + stableHash(typeToCpp(v)).substr(0, 8) : v.label;
+    }
+
+    struct VariantCase
+    {
+        std::string name; // PascalCase
+        const TypeRef *type;
+        WireKinds kinds;
+        const Literal *tag = nullptr; // discriminant value (object alternatives)
+    };
+
+    inline std::vector<VariantCase> variantCases(const TypeRef &v, const SchemaLookup &lookup)
+    {
+        const std::string label = variantName(v);
+        std::vector<VariantCase> out;
+        std::set<std::string> used;
+        for (const TypeRef &alt : v.args)
+        {
+            std::string name;
+            switch (alt.kind)
+            {
+            case TypeRef::Kind::Primitive:
+                name = alt.name == "string" ? "StringValue" : alt.name == "number" ? "NumberValue" : "BooleanValue";
+                break;
+            case TypeRef::Kind::Array:
+                name = "ListValue";
+                break;
+            case TypeRef::Kind::Map:
+                name = "MapValue";
+                break;
+            case TypeRef::Kind::Tuple:
+                name = "TupleValue";
+                break;
+            case TypeRef::Kind::Named:
+                name = alt.name;
+                if (name.size() > label.size() && name.compare(0, label.size(), label) == 0)
+                    name = name.substr(label.size());
+                break;
+            default:
+                name = "Value";
+            }
+            const std::string base = name;
+            for (int i = 2; !used.insert(name).second; ++i)
+                name = base + std::to_string(i);
+            VariantCase c{name, &alt, wireKinds(alt, lookup), nullptr};
+            if (!v.name.empty() && alt.kind == TypeRef::Kind::Named)
+                if (const ModelSchema *s = lookup(alt.name))
+                    c.tag = constantOf(*s, v.name);
+            out.push_back(c);
+        }
+        return out;
+    }
+
+    // Every union used by `schemas` (fields, alias targets, nested), once.
+    inline std::vector<TypeRef> variantsOf(const std::vector<ModelSchema> &schemas)
+    {
+        std::vector<TypeRef> out;
+        std::set<std::string> seen;
+        std::function<void(const TypeRef &)> visit = [&](const TypeRef &t)
+        {
+            for (const TypeRef &a : t.args)
+                visit(a);
+            if (t.kind == TypeRef::Kind::Variant && seen.insert(variantName(t)).second)
+                out.push_back(t);
+        };
+        for (const ModelSchema &s : schemas)
+        {
+            for (const FieldSchema &f : s.fields)
+                visit(f.type);
+            if (s.cppKind == CppKind::Alias)
+                visit(s.aliasOf);
+        }
+        return out;
+    }
+
+    // An alias whose target is (an optional of) a union is the union itself.
+    inline bool isUnionAlias(const ModelSchema &s)
+    {
+        return s.cppKind == CppKind::Alias && s.aliasOf.kind == TypeRef::Kind::Variant;
+    }
+
+    inline std::string kindOfEnum(const ModelSchema &e)
+    {
+        bool str = false, num = false;
+        for (const FieldSchema &m : e.fields)
+            (m.wireIsNumber ? num : str) = true;
+        return str && num ? "mixed" : num ? "number" : "string";
+    }
+
+} // namespace codegen_cli::platform
