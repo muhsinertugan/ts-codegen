@@ -333,7 +333,7 @@ exit status: 0 on success, 1 if any file failed, 2 on bad usage
         int finish()
         {
             if (!cxxModules_.empty() && failures_ == 0)
-                writeIfChanged(o_.nativeOut / "ts_codegen_modules.h", ts_codegen::generateModuleRegistry(cxxModules_));
+                writeIfChanged(o_.nativeOut / "ts_codegen_register.cpp", ts_codegen::generateModuleRegistration(cxxModules_));
             if (!o_.kotlinOut.empty() && failures_ == 0)
             {
                 writeIfChanged(o_.kotlinOut / "TsCodegen.kt", ts_codegen::generateKotlinRuntime(o_.kotlin));
@@ -461,7 +461,6 @@ exit status: 0 on success, 1 if any file failed, 2 on bad usage
             {
                 write(o_.nativeOut / (module.name + ".typed.h"),
                       ts_codegen::generateTypedModuleBase(module, o_.rnSpecHeader, bridging, relStr), stamp);
-                write(o_.nativeOut / (module.name + "Provider.mm"), ts_codegen::generateModuleProviderMm(module), stamp);
                 cxxModules_.push_back(module);
             }
             std::cout << "generated " << (platform ? "platform " : "") << "TurboModule " << module.name << " from " << relStr

@@ -2,6 +2,7 @@
 // ===========================================================================
 // ts-codegen generator for a React Native app or library.
 //
+//   ts-codegen init [app root]         set an app up: package.json, folders, an example
 //   ts-codegen <app root>            regenerate (only changed files are written)
 //   ts-codegen <app root> --watch    regenerate whenever a model, spec or the
 //                                      generator changes (watch.js, chokidar)
@@ -11,6 +12,7 @@
 //   ts-codegen <app root> --check    full CI drift check: regenerate into a copy and
 //                                      exit 1 if anything is missing, stale or edited
 //   (ts-codegen is this file: the package's bin, or `node tools/rn/generate.js`)
+//   Internal: --pod-install-stamp (at pod install), --check-pod-install (Xcode phase).
 //
 // Reads `tsCodegen` from the app's package.json (all keys optional):
 //   models     dir of TS model files            (default "src/native-models")
@@ -25,21 +27,24 @@
 //              instead of a C++ base class)
 // and runs ts-codegen on every .ts file in `models` and `specs`, producing:
 //   <native>/models/      <model>.hpp + <model>.bridging.hpp
-//   <native>/modules/     <Native...>.typed.h, <Native...>Provider.mm, ts_codegen_modules.h (C++ modules)
+//   <native>/modules/     <Native...>.typed.h, ts_codegen_register.cpp (C++ modules)
 //   <native>/{json,support,bridging}/ + <native>/../third_party/nlohmann  runtime headers
 //   <kotlin.out>/, <swift.out>/   Kotlin / Swift models, runtime, platform module adapters
 //   codegenConfig.jsSrcsDir/<Native...>.ts   the loose specs RN's codegen reads
 //   <wrappers>/<Name>.ts                     the typed modules for app code
-// and makes sure codegenConfig.ios.modulesProvider lists every module.
+// and makes sure codegenConfig.ios.modulesProvider lists every Kotlin/Swift module.
 //
-// Gradle (ts-codegen.gradle) and CocoaPods (ts_codegen.rb) run this
+// React Native autolinking runs this: Gradle (android/build.gradle) and
+// CocoaPods (ts-codegen.podspec, tools/rn/ts_codegen.rb) call it
 // automatically before React Native's own codegen.
 // ===========================================================================
 'use strict';
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const {execFileSync} = require('child_process');
+const {TsCodegenError, fail, readPackage, checkModules, findLeftovers} = require('./app-config');
 
 const GENERATED_MARK = 'by ts-codegen';
 const perfRoot = path.resolve(__dirname, '..', '..');
@@ -47,31 +52,6 @@ const args = process.argv.slice(2);
 const check = args.includes('--check');
 const appRoot = path.resolve(args.find(a => !a.startsWith('--')) || process.cwd());
 
-// Thrown for expected failures (bad config, generator errors already printed
-// by ts-codegen); the CLI prints the message and exits 1, the watcher keeps going.
-class TsCodegenError extends Error {}
-function fail(message) {
-  throw new TsCodegenError(message);
-}
-
-function readPackage(root) {
-  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  if (!pkg.codegenConfig || !pkg.codegenConfig.name || !pkg.codegenConfig.jsSrcsDir)
-    fail('package.json needs codegenConfig.name and codegenConfig.jsSrcsDir (React Native codegen)');
-  const t = pkg.tsCodegen || {};
-  const cfg = {
-    models: 'src/native-models',
-    specs: 'typed-specs',
-    wrappers: 'src/turbo',
-    native: 'native/generated',
-    copy: [],
-    platformModules: {},
-    ...t,
-  };
-  if (t.kotlin) cfg.kotlin = {out: 'native/generated/kotlin', ...t.kotlin};
-  if (t.swift) cfg.swift = {out: 'native/generated/swift', prefix: '', ...t.swift};
-  return {pkg, cfg};
-}
 
 function tsFiles(dir) {
   if (!fs.existsSync(dir)) return [];
@@ -119,6 +99,8 @@ function copyExternalModels(root, cfg) {
     const dest = path.join(root, c.to);
     fs.mkdirSync(dest, {recursive: true});
     for (const f of c.files) {
+      if (!fs.existsSync(path.resolve(root, c.from, f)))
+        fail(`tsCodegen.copy: ${path.join(c.from, f)} doesn't exist (relative to the app's folder, ${root}).`);
       const content = fs.readFileSync(path.resolve(root, c.from, f));
       const dst = path.join(dest, f);
       if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(content)) fs.writeFileSync(dst, content);
@@ -145,7 +127,16 @@ function buildCodegen() {
     ...filesUnder(path.join(perfRoot, 'cpp', 'include', 'generator'))];
   const mtime = f => fs.statSync(f).mtimeMs;
   if (fs.existsSync(codegen) && sources.every(f => mtime(f) <= mtime(codegen))) return {codegen, buildDir};
-  if (!fs.existsSync(path.join(buildDir, 'CMakeCache.txt'))) run('cmake', ['-S', perfRoot, '-B', buildDir]);
+  try {
+    execFileSync('cmake', ['--version'], {stdio: 'ignore'});
+  } catch {
+    fail('building the ts-codegen generator needs CMake 3.20+ and a C++17 compiler, and `cmake` isn\'t on the PATH ' +
+         '(macOS: `brew install cmake`; Android Studio\'s SDK Manager also installs one, add its bin folder to PATH).');
+  }
+  if (!fs.existsSync(path.join(buildDir, 'CMakeCache.txt'))) {
+    process.stderr.write('ts-codegen: building the generator once (CMake), this takes a minute...\n');
+    run('cmake', ['-S', perfRoot, '-B', buildDir, '-DRN_BRIDGING_CHECK_VERSIONS=', '-DCMAKE_BUILD_TYPE=Release']);
+  }
   run('cmake', ['--build', buildDir, '--target', 'ts_codegen']);
   return {codegen, buildDir};
 }
@@ -155,11 +146,13 @@ function generate(root, tools) {
   const {pkg, cfg} = readPackage(root);
   const at = p => path.join(root, p);
   const inputs = [...tsFiles(at(cfg.models)), ...tsFiles(at(cfg.specs))];
-  if (inputs.length === 0) fail(`no .ts files in ${cfg.models} or ${cfg.specs}`);
+  if (inputs.length === 0)
+    fail(`no .ts files in ${cfg.models} or ${cfg.specs}: add a model (an interface) or a typed spec, or run \`npx ts-codegen init\` for an example.`);
 
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ts-codegen-'));
   let changed = 0;
   let modules = [];
+  let platformModules = [];
   try {
     const out = {
       models: path.join(tmp, 'native', 'models'),
@@ -190,6 +183,10 @@ function generate(root, tools) {
       fail('code generation failed (see errors above)');
     }
     modules = [...stdout.matchAll(/generated (?:platform )?TurboModule (\S+)/g)].map(m => m[1]);
+    platformModules = [...stdout.matchAll(/generated platform TurboModule (\S+)/g)].map(m => m[1]);
+    // a C++ module without its class, a platformModules entry without a spec: say so before
+    // anything is written, instead of a compile error later
+    checkModules(root, cfg, modules.filter(m => !platformModules.includes(m)), platformModules);
 
     // runtime headers the generated C++ includes
     const support = path.join(tmp, 'native');
@@ -225,17 +222,26 @@ function generate(root, tools) {
         changed++;
       }
 
-  // iOS: every module needs its provider registered with RN's codegen
+  // iOS: a Kotlin/Swift module's Objective-C class is registered with React
+  // Native's codegen. C++ modules register themselves (ts_codegen_register.cpp),
+  // so the "<Module>Provider" entries earlier versions added are removed.
   const ios = (pkg.codegenConfig.ios = pkg.codegenConfig.ios || {});
   const providers = (ios.modulesProvider = ios.modulesProvider || {});
   let pkgChanged = false;
-  for (const m of modules) {
-    const provider = cfg.platformModules[m] || `${m}Provider`;
-    if (providers[m] !== provider) {
-      providers[m] = provider;
+  for (const m of platformModules) {
+    if (providers[m] !== cfg.platformModules[m]) {
+      providers[m] = cfg.platformModules[m];
       pkgChanged = true;
     }
   }
+  for (const m of modules.filter(m => !platformModules.includes(m)))
+    if (providers[m] === `${m}Provider`) {
+      delete providers[m];
+      pkgChanged = true;
+    }
+  if (Object.keys(providers).length === 0) delete ios.modulesProvider;
+  if (Object.keys(ios).length === 0) delete pkg.codegenConfig.ios;
+  writeAndroidSettings(root, pkg, cfg);
   if (pkgChanged) {
     fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
     changed++;
@@ -256,7 +262,8 @@ function checkDrift(tools, root = appRoot) {
         const dst = path.join(root, c.to, f);
         if (!fs.existsSync(dst) || !fs.readFileSync(dst).equals(fs.readFileSync(src))) problems.push(`stale copy: ${path.join(c.to, f)}`);
       }
-    for (const rel of ['package.json', cfg.models, cfg.specs]) {
+    // the app's module classes too: generating checks every C++ module has one
+    for (const rel of ['package.json', cfg.models, cfg.specs, path.join(path.dirname(cfg.native), 'modules')]) {
       const src = path.join(root, rel);
       if (fs.existsSync(src)) fs.cpSync(src, path.join(mirror, rel), {recursive: true});
     }
@@ -281,7 +288,7 @@ function checkDrift(tools, root = appRoot) {
     if (cfg.swift) compare(cfg.swift.out, false);
     compare(pkg.codegenConfig.jsSrcsDir, true);
     compare(cfg.wrappers, true);
-    const want = JSON.parse(fs.readFileSync(path.join(mirror, 'package.json'), 'utf8')).codegenConfig.ios.modulesProvider;
+    const want = (JSON.parse(fs.readFileSync(path.join(mirror, 'package.json'), 'utf8')).codegenConfig.ios || {}).modulesProvider || {};
     const have = (pkg.codegenConfig.ios || {}).modulesProvider || {};
     if (JSON.stringify(want) !== JSON.stringify(have)) problems.push('package.json codegenConfig.ios.modulesProvider is out of date');
   } finally {
@@ -354,6 +361,51 @@ function verifySources(root) {
   return {stale, checked};
 }
 
+// What ts-codegen's autolinked Android C++ build (android/cpp/CMakeLists.txt)
+// needs to know about this app, next to the app's other Gradle build output.
+function writeAndroidSettings(root, pkg, cfg) {
+  const android = path.join(root, 'android');
+  if (!fs.existsSync(android)) return;
+  const native = path.join(root, cfg.native);
+  const text = '# Written by ts-codegen for the autolinked C++ TurboModules; read by\n' +
+    '# node_modules/ts-codegen/android/cpp/CMakeLists.txt. Rewritten on every generate.\n' +
+    `set(TS_CODEGEN_MODULES_DIR "${path.join(path.dirname(native), 'modules')}")\n` +
+    `set(TS_CODEGEN_NATIVE_DIR "${native}")\n` +
+    `set(TS_CODEGEN_THIRD_PARTY_DIR "${path.join(path.dirname(native), 'third_party')}")\n` +
+    `set(TS_CODEGEN_SPECS_TARGET react_codegen_${pkg.codegenConfig.name})\n`;
+  const file = path.join(android, 'build', 'generated', 'ts-codegen', 'settings.cmake');
+  if (fs.existsSync(file) && fs.readFileSync(file, 'utf8') === text) return;
+  fs.mkdirSync(path.dirname(file), {recursive: true});
+  fs.writeFileSync(file, text);
+}
+
+// --- "forgot pod install": React Native's iOS codegen runs at pod install, so
+// a spec changed since then isn't in the native build. pod install records a
+// digest of the loose specs; the Xcode build phase compares.
+function specsDigest(root) {
+  const {pkg} = readPackage(root);
+  const hash = crypto.createHash('sha256').update(JSON.stringify(pkg.codegenConfig));
+  for (const f of filesUnder(path.join(root, pkg.codegenConfig.jsSrcsDir)).sort())
+    hash.update(path.relative(root, f)).update(fs.readFileSync(f));
+  return hash.digest('hex');
+}
+
+const podStampFile = root => path.join(root, 'ios', 'build', 'generated', 'ts-codegen', 'pod-install.stamp');
+
+function writePodInstallStamp(root) {
+  fs.mkdirSync(path.dirname(podStampFile(root)), {recursive: true});
+  fs.writeFileSync(podStampFile(root), specsDigest(root) + '\n');
+}
+
+// null when pod install is current, else why not.
+function podInstallProblem(root) {
+  if (!fs.existsSync(podStampFile(root)))
+    return 'pod install hasn\'t run with ts-codegen yet';
+  if (fs.readFileSync(podStampFile(root), 'utf8').trim() !== specsDigest(root))
+    return 'a TurboModule spec changed since the last pod install (React Native\'s iOS codegen only reads specs at pod install)';
+  return null;
+}
+
 function regenerate(root) {
   const tools = buildCodegen();
   const {cfg} = readPackage(root);
@@ -362,10 +414,27 @@ function regenerate(root) {
 }
 
 module.exports = {TsCodegenError, perfRoot, readPackage, tsFiles, buildCodegen, copyExternalModels,
-                  generate, regenerate, checkDrift, verifySources, sourcesHash};
+                  generate, regenerate, checkDrift, verifySources, sourcesHash, writePodInstallStamp, podInstallProblem};
 
 function main() {
   const shown = path.relative(process.cwd(), appRoot) || '.';
+  if (args[0] === 'init') {
+    require('./init').init(path.resolve(args[1] && !args[1].startsWith('--') ? args[1] : process.cwd()), args);
+    return;
+  }
+  if (args.includes('--pod-install-stamp')) { // ts_codegen.rb, at pod install
+    writePodInstallStamp(appRoot);
+    return;
+  }
+  if (args.includes('--check-pod-install')) { // the Xcode build phase
+    const problem = podInstallProblem(appRoot);
+    if (problem) {
+      // Xcode shows "error: ..." lines from a build phase as build errors
+      console.error(`error: ${problem}. Run: cd ios && pod install`);
+      process.exitCode = 1;
+    }
+    return;
+  }
   if (args.includes('--watch')) {
     require('./watch').watch(appRoot);
     return;
@@ -388,9 +457,11 @@ function main() {
     } else console.log('ts-codegen --check: generated files are up to date');
     return;
   }
+  for (const l of findLeftovers(appRoot))
+    console.error(`ts-codegen: warning: ${l.file}:${l.line}: \`${l.text}\` is from the manual setup; ${l.fix}`);
   const r = regenerate(appRoot);
   console.log(`ts-codegen: ${r.inputs} inputs, ${r.changed} file(s) updated`);
-  if (r.pkgChanged) console.log('ts-codegen: registered module providers in package.json codegenConfig.ios.modulesProvider');
+  if (r.pkgChanged) console.log('ts-codegen: updated package.json codegenConfig.ios.modulesProvider (Kotlin/Swift modules)');
 }
 
 if (require.main === module) {

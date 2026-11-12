@@ -10,8 +10,8 @@
 //                           of the native module to the typed Spec)
 //   <Native...>.typed.h     a C++ base class whose pure virtual methods take /
 //                           return models::X, AsyncCallback<...>, AsyncPromise<...>
-//   <Native...>Provider.mm  iOS: hands RN the module (codegenConfig.ios.modulesProvider)
-//   ts_codegen_modules.h         Android: one provider function for OnLoad.cpp
+//   ts_codegen_register.cpp registers every C++ module with React Native when
+//                           the app loads (its global C++ module map, Android and iOS)
 // The module class itself is the app's: `class <Name>Module : public
 // facebook::react::<Native...>Typed` in "<Name>Module.h".
 // ===========================================================================
@@ -40,8 +40,7 @@ namespace ts_codegen
     std::string generateTypedModuleBase(const ModuleSchema &m, const std::string &rnSpecHeader,
                                         const std::vector<std::string> &bridgingHeaders, const std::string &source);
 
-    std::string generateModuleProviderMm(const ModuleSchema &m);
-
-    std::string generateModuleRegistry(const std::vector<ModuleSchema> &modules);
+    // ts_codegen_register.cpp: registers the C++ modules in React Native's global C++ module map.
+    std::string generateModuleRegistration(const std::vector<ModuleSchema> &modules);
 
 } // namespace ts_codegen

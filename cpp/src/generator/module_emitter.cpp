@@ -243,36 +243,23 @@ namespace ts_codegen
         return out + IND1 + "};\n\n} // namespace facebook::react\n";
     }
 
-    std::string generateModuleProviderMm(const ModuleSchema &m)
+    std::string generateModuleRegistration(const std::vector<ModuleSchema> &modules)
     {
-        const std::string name = moduleBaseName(m);
-        return banner("//", "a TurboModule spec") +
-               "// iOS: hands React Native the C++ " + m.name + " module. Registered via\n"
-               "// package.json codegenConfig.ios.modulesProvider: { \"" + m.name + "\": \"" + m.name + "Provider\" }.\n"
-               "#import <Foundation/Foundation.h>\n#import <ReactCommon/RCTTurboModule.h>\n\n"
-               "#import \"" + name + "Module.h\"\n\n"
-               "@interface " + m.name + "Provider : NSObject <RCTModuleProvider>\n@end\n\n"
-               "@implementation " + m.name + "Provider\n\n"
-               "- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:\n"
-               "    (const facebook::react::ObjCTurboModule::InitParams &)params\n{\n"
-               "  return std::make_shared<facebook::react::" + name + "Module>(params.jsInvoker);\n}\n\n@end\n";
-    }
-
-    std::string generateModuleRegistry(const std::vector<ModuleSchema> &modules)
-    {
-        std::string out = "#pragma once\n" + banner("//", "the TurboModule specs") +
-                          "// Android: call tsCodegenModuleProvider from OnLoad.cpp's cxxModuleProvider.\n"
-                          "#include <memory>\n#include <string>\n\n#include <ReactCommon/TurboModule.h>\n\n";
+        std::string out = banner("//", "the TurboModule specs") +
+                          "// Registers the app's C++ TurboModules with React Native when the app\n"
+                          "// loads: React Native 0.80+ looks modules up in this global map on Android\n"
+                          "// and iOS, so nothing has to be added to OnLoad.cpp or a module provider.\n"
+                          "#include <memory>\n#include <string>\n#include <utility>\n\n#include <ReactCommon/CxxTurboModuleUtils.h>\n\n";
         for (const ModuleSchema &m : modules)
             out += "#include \"" + moduleBaseName(m) + "Module.h\"\n";
-        out += "\nnamespace facebook::react\n{\n\n" + IND1 +
-               "inline std::shared_ptr<TurboModule> tsCodegenModuleProvider(const std::string &name,\n" + IND1 +
-               "                                                              const std::shared_ptr<CallInvoker> &jsInvoker)\n" +
-               IND1 + "{\n";
+        out += "\nnamespace\n{\n\n" + IND1 + "[[maybe_unused]] const bool kTsCodegenModulesRegistered = []\n" + IND1 + "{\n" + IND2 +
+               "using namespace facebook::react;\n";
         for (const ModuleSchema &m : modules)
-            out += IND2 + "if (name == " + m.name + "Typed::kModuleName)\n" + IND2 + IND1 + "return std::make_shared<" +
-                   moduleBaseName(m) + "Module>(jsInvoker);\n";
-        out += IND2 + "(void)jsInvoker;\n" + IND2 + "return nullptr;\n" + IND1 + "}\n\n} // namespace facebook::react\n";
+            out += IND2 + "registerCxxModuleToGlobalModuleMap(std::string(" + m.name + "Typed::kModuleName),\n" + IND2 +
+                   "                                   [](std::shared_ptr<CallInvoker> jsInvoker)\n" + IND2 +
+                   "                                   { return std::make_shared<" + moduleBaseName(m) +
+                   "Module>(std::move(jsInvoker)); });\n";
+        out += IND2 + "return true;\n" + IND1 + "}();\n\n} // namespace\n";
         return out;
     }
 

@@ -1,0 +1,55 @@
+// ===========================================================================
+// ts-codegen's Android side, linked into the app by React Native's
+// autolinking (react-native.config.js), so the app's build.gradle needs no
+// ts-codegen line:
+//   - runs the generator before the app's React Native codegen reads the
+//     loose specs, and before the native build
+//   - compiles the generated Kotlin (package.json tsCodegen.kotlin) as part of
+//     this library, which the app depends on
+// The app's C++ TurboModules are compiled by cpp/CMakeLists.txt (autolinked
+// too, through React Native's cxxModuleCMakeListsPath).
+//
+// React Native's root Gradle plugin configures :app before every library,
+// and forces the react-android version for all of them.
+// ===========================================================================
+import groovy.json.JsonSlurper
+
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.android'
+
+def tsCodegenApp = rootProject.projectDir.parentFile
+def tsCodegenConfig = new JsonSlurper().parse(new File(tsCodegenApp, 'package.json')).tsCodegen ?: [:]
+def tsCodegenScript = new File(projectDir, '../tools/rn/generate.js')
+
+android {
+    namespace 'dev.tscodegen'
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        minSdk rootProject.ext.minSdkVersion
+    }
+    sourceSets {
+        main {
+            if (tsCodegenConfig.kotlin) {
+                java.srcDirs += new File(tsCodegenApp, tsCodegenConfig.kotlin.out ?: 'native/generated/kotlin')
+            }
+        }
+    }
+}
+
+dependencies {
+    implementation 'com.facebook.react:react-android'
+}
+
+def tsCodegenGenerate = tasks.register('tsCodegenGenerate', Exec) {
+    group = 'react'
+    description = "Generates the app's typed models and TurboModule code from its TypeScript (ts-codegen)"
+    workingDir tsCodegenApp
+    commandLine 'node', tsCodegenScript.absolutePath, tsCodegenApp.absolutePath
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn(tsCodegenGenerate) }
+
+// The app's own React Native codegen reads the loose specs this writes.
+rootProject.findProject(':app')?.tasks?.matching {
+    it.name == 'preBuild' || it.name.startsWith('generateCodegen')
+}?.configureEach { dependsOn(tsCodegenGenerate) }

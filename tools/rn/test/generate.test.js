@@ -47,6 +47,7 @@ beforeEach(() => {
   write('src/native-models/money.ts', MONEY);
   write('src/native-models/order.ts', ORDER);
   write('typed-specs/NativeShop.ts', SPEC);
+  write('native/modules/ShopModule.h', '// the app\'s C++ module (not compiled by these tests)\n');
 });
 afterEach(() => fs.rmSync(app, {recursive: true, force: true}));
 
@@ -56,12 +57,14 @@ test('generates models, the module and its registration; a second run changes no
   for (const f of [
     'native/generated/models/order.hpp', 'native/generated/models/order.bridging.hpp',
     'native/generated/models/money.hpp', 'native/generated/modules/NativeShop.typed.h',
-    'native/generated/modules/ts_codegen_modules.h', 'native/generated/json/json_support.hpp',
+    'native/generated/modules/ts_codegen_register.cpp', 'native/generated/json/json_support.hpp',
     'native/third_party/nlohmann/json.hpp', 'native/generated/kotlin/Order.kt',
     'native/generated/swift/Order.swift', 'specs/NativeShop.ts', 'src/turbo/Shop.ts',
   ]) assert.ok(fs.existsSync(at(f)), `missing ${f}`);
   assert.match(read('native/generated/models/order.hpp'), /struct Order/);
-  assert.equal(JSON.parse(read('package.json')).codegenConfig.ios.modulesProvider.NativeShop, 'NativeShopProvider');
+  assert.match(read('native/generated/modules/ts_codegen_register.cpp'), /registerCxxModuleToGlobalModuleMap\(std::string\(NativeShopTyped::kModuleName\)/);
+  // C++ modules register themselves: no iOS module provider entry
+  assert.equal(JSON.parse(read('package.json')).codegenConfig.ios, undefined);
 
   const second = gen.regenerate(app);
   assert.equal(second.changed, 0);
@@ -145,5 +148,140 @@ test('--watch: regenerates on a change, survives an error, and picks up the fix'
     await watcher.close();
     console.log = log;
     console.error = error;
+  }
+});
+
+
+// --- setup and missteps ---------------------------------------------------------
+
+const setPackage = change => {
+  const pkg = JSON.parse(read('package.json'));
+  change(pkg);
+  write('package.json', JSON.stringify(pkg, null, 2) + '\n');
+};
+const errorOf = fn => {
+  try {
+    fn();
+  } catch (e) {
+    assert.ok(e instanceof gen.TsCodegenError, `not a TsCodegenError: ${e}`);
+    return e.message;
+  }
+  assert.fail('no error');
+};
+
+test('every misstep is a clear error that says how to fix it', () => {
+  setPackage(p => delete p.codegenConfig);
+  assert.match(errorOf(() => gen.regenerate(app)), /no "codegenConfig".*npx ts-codegen init/s);
+
+  setPackage(p => (p.codegenConfig = {name: 'AppSpecs', jsSrcsDir: 'typed-specs'}));
+  assert.match(errorOf(() => gen.regenerate(app)), /jsSrcsDir and tsCodegen.specs are both "typed-specs".*overwrite your typed specs/);
+
+  setPackage(p => {
+    p.codegenConfig.jsSrcsDir = 'specs';
+    p.tsCodegen.models = 'src/models-typo';
+  });
+  assert.match(errorOf(() => gen.regenerate(app)), /models folder "src\/models-typo" \(tsCodegen.models\) doesn't exist/);
+
+  setPackage(p => {
+    p.tsCodegen.models = 'src/native-models';
+    p.tsCodegen.platformModules = {NativeShopx: 'ShopModule'};
+  });
+  assert.match(errorOf(() => gen.regenerate(app)), /platformModules lists "NativeShopx", but no typed spec/);
+
+  setPackage(p => delete p.tsCodegen.platformModules);
+  fs.rmSync(at('native/modules/ShopModule.h'));
+  assert.match(errorOf(() => gen.regenerate(app)), /NativeShop is a C\+\+ TurboModule, but native\/modules\/ShopModule.h doesn't exist.*class ShopModule : public facebook::react::NativeShopTyped/s);
+  // nothing was written: the error came before
+  assert.ok(!fs.existsSync(at('native/generated/modules/NativeShop.typed.h')));
+});
+
+test('provider entries of earlier versions are removed; platform modules keep theirs', () => {
+  setPackage(p => (p.codegenConfig.ios = {modulesProvider: {NativeShop: 'NativeShopProvider', NativeOther: 'Kept'}}));
+  gen.regenerate(app);
+  assert.deepEqual(JSON.parse(read('package.json')).codegenConfig.ios.modulesProvider, {NativeOther: 'Kept'});
+});
+
+test('Android: the settings the autolinked C++ build reads', () => {
+  fs.mkdirSync(at('android'));
+  gen.regenerate(app);
+  const settings = read('android/build/generated/ts-codegen/settings.cmake');
+  assert.match(settings, new RegExp(`set\\(TS_CODEGEN_MODULES_DIR "${at('native/modules')}"\\)`));
+  assert.match(settings, /set\(TS_CODEGEN_SPECS_TARGET react_codegen_AppSpecs\)/);
+});
+
+test('iOS: a spec changed since pod install is reported', () => {
+  gen.regenerate(app);
+  assert.match(gen.podInstallProblem(app), /hasn't run/);
+  gen.writePodInstallStamp(app);
+  assert.equal(gen.podInstallProblem(app), null);
+  write('typed-specs/NativeShop.ts', SPEC.replace('fetchOrder(id: string)', 'fetchOrder(id: string, fresh: boolean)'));
+  gen.regenerate(app);
+  assert.match(gen.podInstallProblem(app), /spec changed since the last pod install/);
+});
+
+test('leftovers of the manual setup are found', () => {
+  write('ios/Podfile', "require_relative '../node_modules/ts-codegen/tools/rn/ts_codegen'\nts_codegen_generate!(File.join(__dir__, '..'))\n");
+  write('android/app/src/main/jni/OnLoad.cpp', '#include "ts_codegen_modules.h"\n');
+  write('android/app/build.gradle', 'android {\n  externalNativeBuild {\n    cmake {\n      path "src/main/jni/CMakeLists.txt"\n    }\n  }\n}\n');
+  const found = require('../app-config').findLeftovers(app);
+  assert.deepEqual(found.map(f => `${f.file}:${f.line}`),
+                   ['ios/Podfile:1', 'ios/Podfile:2', 'android/app/build.gradle:4', 'android/app/src/main/jni/OnLoad.cpp:1']);
+});
+
+test('autolinking: generates without touching stdout (the CLI prints its JSON there)', () => {
+  fs.mkdirSync(at('ios'));
+  setPackage(p => (p.dependencies = {'react-native': '0.80.3'}));
+  const {findAppRoot, ensureGenerated} = require('../autolink');
+  assert.equal(findAppRoot(at('ios')), app);
+  const stdout = process.stdout.write;
+  const written = [];
+  process.stdout.write = chunk => {
+    written.push(String(chunk));
+    return true;
+  };
+  try {
+    ensureGenerated(at('ios'));
+  } finally {
+    process.stdout.write = stdout;
+  }
+  assert.deepEqual(written, []);
+  assert.ok(fs.existsSync(at('specs/NativeShop.ts')));
+});
+
+test('init: a fresh app gets its config, folders and a working example', () => {
+  const fresh = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ts-codegen-init-')));
+  try {
+    const put = (rel, text) => {
+      fs.mkdirSync(path.dirname(path.join(fresh, rel)), {recursive: true});
+      fs.writeFileSync(path.join(fresh, rel), text);
+    };
+    put('package.json', JSON.stringify({name: 'my-app', dependencies: {'react-native': '0.80.3'}, devDependencies: {'ts-codegen': 'file:..'}}));
+    put('node_modules/react-native/package.json', JSON.stringify({name: 'react-native', version: '0.80.3'}));
+    put('android/app/build.gradle', 'android {\n    namespace "com.myapp"\n}\n');
+    const lines = [];
+    const log = console.log;
+    console.log = (...a) => lines.push(a.join(' '));
+    try {
+      require('../init').init(fresh);
+    } finally {
+      console.log = log;
+    }
+    const pkg = JSON.parse(fs.readFileSync(path.join(fresh, 'package.json'), 'utf8'));
+    assert.deepEqual(pkg.codegenConfig, {name: 'MyAppSpecs', type: 'modules', jsSrcsDir: 'specs', android: {javaPackageName: 'com.myapp.specs'}});
+    assert.deepEqual(pkg.tsCodegen, {models: 'src/native-models', specs: 'typed-specs'});
+    for (const f of ['src/native-models/greeting.ts', 'typed-specs/NativeGreeter.ts', 'native/modules/GreeterModule.h',
+                     'specs/NativeGreeter.ts', 'src/turbo/Greeter.ts', 'native/generated/modules/ts_codegen_register.cpp'])
+      assert.ok(fs.existsSync(path.join(fresh, f)), `missing ${f}`);
+    assert.ok(lines.some(l => l.includes('Next:')));
+    // a second run adds nothing
+    console.log = () => {};
+    try {
+      require('../init').init(fresh);
+    } finally {
+      console.log = log;
+    }
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(fresh, 'package.json'), 'utf8')), pkg);
+  } finally {
+    fs.rmSync(fresh, {recursive: true, force: true});
   }
 });

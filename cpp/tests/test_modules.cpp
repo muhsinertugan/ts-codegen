@@ -113,8 +113,11 @@ TEST(Modules, GeneratesLooseSpecTypedWrapperAndCppBase)
     EXPECT_TRUE(has(base, "virtual std::optional<models::Options> current(jsi::Runtime &rt) = 0;"));
     EXPECT_TRUE(has(base, "virtual double count(jsi::Runtime &rt, std::vector<double> values, std::optional<bool> strict) = 0;"));
 
-    EXPECT_TRUE(has(generateModuleProviderMm(m), "return std::make_shared<facebook::react::TestModule>(params.jsInvoker);"));
-    EXPECT_TRUE(has(generateModuleRegistry({m}), "if (name == NativeTestTyped::kModuleName)"));
+    const std::string reg = generateModuleRegistration({m});
+    EXPECT_TRUE(has(reg, "#include <ReactCommon/CxxTurboModuleUtils.h>"));
+    EXPECT_TRUE(has(reg, "#include \"TestModule.h\""));
+    EXPECT_TRUE(has(reg, "registerCxxModuleToGlobalModuleMap(std::string(NativeTestTyped::kModuleName),"));
+    EXPECT_TRUE(has(reg, "return std::make_shared<TestModule>(std::move(jsInvoker));"));
 }
 
 TEST(Modules, RejectsWhatRnSpecsCantCarry)
