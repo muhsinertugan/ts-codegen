@@ -202,7 +202,7 @@ are in [`tools/rn/README.md`](tools/rn/README.md).
 | Path | What |
 |---|---|
 | `cpp/src/main.cpp` | The `ts-codegen` command |
-| `cpp/src/generator/` | `ts_parser.cpp` (tokenizer and recursive-descent parser for TS type syntax), `lowering.cpp` (evaluates the types into the schema), the emitters (`emitter.cpp` C++ and JSON, `bridging_emitter.cpp` JSI, `module_emitter.cpp` TurboModules, `kotlin_emitter.cpp`, `swift_emitter.cpp`), `source_stamp.cpp` (checksums) |
+| `cpp/src/generator/` | `ts_lexer.cpp` and `ts_parser*.cpp` (tokenizer and recursive-descent parser for TS type syntax), `lowering*.cpp` (evaluates the types into the schema; `lowering_internal.hpp` lists which file does what), the emitters (`emitter.cpp` C++ and JSON, `bridging_emitter.cpp` JSI, `module_emitter.cpp` TurboModules, `kotlin_emitter.cpp` and `swift_emitter.cpp`, with their runtimes in `*_runtime.cpp`), `source_stamp.cpp` (checksums) |
 | `cpp/include/generator/` | The generator's headers, including `schema.hpp` (the type model every emitter works from) |
 | `cpp/include/{json,bridging,support}/` | Runtime headers the generated C++ includes |
 | `cpp/tests/` | GoogleTest suite, fixtures, and the Swift parity test |
@@ -216,7 +216,9 @@ are in [`tools/rn/README.md`](tools/rn/README.md).
 
 | Suite | Covers |
 |---|---|
-| `Parser`, `TypeMapping`, `Generator`, `Bridging`, `Modules`, `Platform`, `SourceStamp`, `TypeUtils` (`test_generator.cpp`) | Every TypeScript construct, the refusals and their messages, each emitter's output, source checksums |
+| `Parser`, `TypeMapping` (`test_parser.cpp`) | Every TypeScript construct, and the refusals and their messages |
+| `Generator`, `Bridging`, `SourceStamp`, `TypeUtils` (`test_emitters.cpp`) | The model-header and bridging emitters' output, source checksums, shared helpers |
+| `Modules`, `Platform` (`test_modules.cpp`) | TurboModule specs, and the Kotlin and Swift output |
 | `JsonRoundTrip`, `JsonEnums`, `JsonErrors`, `JsonSupport` (`test_json.cpp`) | TS → C++ → TS round trips of the reference models from literal JSON, enum wire values, error cases, `Record` keys |
 | `Features` (`test_features.cpp`) | Every construct in `fixtures/ts-features.ts`, generated and round-tripped through JSON |
 | `Models` (`test_models.cpp`) | Compile-time checks that the reference models have the expected C++ types |

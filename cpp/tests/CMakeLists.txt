@@ -34,7 +34,9 @@ add_custom_target(generate_fixtures DEPENDS "${FIXTURE_STAMP}")
 
 add_executable(foundation_tests
   test_models.cpp
-  test_generator.cpp
+  test_parser.cpp
+  test_emitters.cpp
+  test_modules.cpp
   test_json.cpp
   test_features.cpp)
 
