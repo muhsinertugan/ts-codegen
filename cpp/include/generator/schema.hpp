@@ -137,17 +137,29 @@ namespace ts_codegen
     {
         std::string name;
         std::vector<ParamSchema> params;
-        std::optional<TypeRef> returns; // nullopt: void
+        std::optional<TypeRef> returns; // nullopt: void (with `promise`: Promise<void>)
         bool promise = false;           // Promise<T>: AsyncPromise<T> in C++
+        // `name?(...)`: the native module may leave it out; every typed side gets a
+        // default body (no-op, an empty value, or a promise rejected as not implemented).
+        bool optional = false;
         // `/** @passthrough */`: React Native's own types in the loose spec, so the
         // method keeps its existing native signature (no Kotlin/Swift adapter).
         bool passthrough = false;
+    };
+
+    // `readonly onScore: CodegenTypes.EventEmitter<Score>`: native code sends
+    // values, JS subscribes (`Module.onScore(listener)`).
+    struct EventSchema
+    {
+        std::string name;               // onScore
+        std::optional<TypeRef> payload; // nullopt: EventEmitter<void>
     };
 
     struct ModuleSchema
     {
         std::string name; // the TurboModule name = spec file name (NativeTypeConf)
         std::vector<MethodSchema> methods;
+        std::vector<EventSchema> events;
     };
 
 } // namespace ts_codegen

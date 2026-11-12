@@ -10,6 +10,7 @@
 // Decoding reads Foundation values directly (NSDictionary, NSArray,
 // NSArray, NSString, NSNumber, NSNull); every failure names its path.
 // ===========================================================================
+#include <cctype>
 #include <cstddef>
 #include <set>
 #include <utility>
@@ -577,6 +578,7 @@ namespace ts_codegen
                             ".\n/// Implement it on an NSObject subclass; the Objective-C++ module forwards React\n/// Native's calls to " +
                             bridge + "(impl:), which converts and calls it.\npublic protocol " + typed + ": AnyObject {\n";
         std::string methods;
+        std::string defaults; // protocol extension: optional methods' default bodies
         for (const MethodSchema &m : module.methods)
         {
             if (m.passthrough)
@@ -607,11 +609,23 @@ namespace ts_codegen
                 params += (params.empty() ? "" : ", ") + std::string(index++ == 0 ? "_ " : "") + bare(field(p.name)) + ": " + t;
             }
             std::string ret;
+            const std::string resolved = m.returns ? s.type(*m.returns) : "Void"; // Promise<void>: TypedPromise<Void>
             if (m.promise)
-                params += (params.empty() ? "" : ", ") + std::string("promise: ") + P + "TypedPromise<" + s.type(*m.returns) + ">";
+                params += (params.empty() ? "" : ", ") + std::string("promise: ") + P + "TypedPromise<" + resolved + ">";
             else if (m.returns)
                 ret = " -> " + s.type(*m.returns);
             proto += I1 + "func " + m.name + "(" + params + ")" + ret + "\n";
+            if (m.optional)
+            {
+                // a default the module may keep; a value can't be made up, so JS gets an error
+                const std::string missing = module.name + "." + m.name + " is not implemented";
+                defaults += I1 + "func " + m.name + "(" + params + ")" + ret + " {\n" +
+                            (m.promise ? I2 + "promise.reject(\"E_NOT_IMPLEMENTED\", \"" + missing + "\")\n"
+                             : m.returns ? I2 + "NSException(name: .internalInconsistencyException, reason: \"" + missing + "\").raise()\n" + I2 +
+                                               "fatalError(\"" + missing + "\")\n"
+                                         : std::string()) +
+                            I1 + "}\n\n";
+            }
 
             // --- @objc bridge method
             std::string objcParams;
@@ -658,7 +672,7 @@ namespace ts_codegen
                 objcParams += (objcParams.empty() ? "" : ", ") +
                               std::string("resolve: @escaping (Any?) -> Void, reject: @escaping (String?, String?, Error?) -> Void");
                 args += (args.empty() ? "" : ", ") + std::string("promise: ") + P + "TypedPromise(resolve: resolve, reject: reject) { (v: " +
-                        s.type(*m.returns) + ") -> Any in " + s.encode(*m.returns, "v", 1) + " }";
+                        resolved + ") -> Any in " + (m.returns ? s.encode(*m.returns, "v", 1) : std::string("NSNull()")) + " }";
             }
             const bool throws = args.find("try ") != std::string::npos;
             const std::string call = std::string(throws ? "try " : "") + "impl." + m.name + "(" + args + ")";
@@ -709,17 +723,60 @@ namespace ts_codegen
         proto += I1 + "/// Called when JS sent a value that doesn't match the TS type, for methods\n" + I1 +
                  "/// returning void (nothing to reject or throw to). Logs by default.\n" + I1 + "func onTsCodegenError(_ method: String, _ error: " +
                  P + "TsCodegenError)\n}\n\n";
+        // --- events: the Objective-C++ module (a <Module>SpecBase subclass) declares it
+        // conforms to <Module>EventEmitting, which React Native's base class already implements
+        const std::string emitting = P + module.name + "EventEmitting";
+        const std::string eventsClass = P + module.name + "Events";
+        std::string events;
+        if (!module.events.empty())
+        {
+            proto.insert(proto.rfind("    /// Called when JS sent"), I1 + "/// Sends this module's events; set by " + bridge + "(impl:events:).\n" + I1 + "var events: " +
+                                                                       eventsClass + "! { get set }\n\n");
+            std::string sinkMethods, sendMethods;
+            for (const EventSchema &e : module.events)
+            {
+                const std::string emit = "emit" + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(e.name[0])))) + e.name.substr(1);
+                if (!e.payload)
+                {
+                    sinkMethods += I1 + "@objc func " + emit + "()\n";
+                    sendMethods += I1 + "public func " + e.name + "() { emitter?." + emit + "() }\n";
+                    continue;
+                }
+                const std::string loose = looseSpecType(*e.payload, lookup);
+                const std::string objcType = loose == "string" ? "String" : loose == "number" ? "NSNumber" : loose == "boolean" ? "Bool"
+                                             : loose == "Object[]"                                      ? "NSArray"
+                                                                                                        : "NSDictionary";
+                const std::string value = "(" + s.encode(*e.payload, "value", 1) + " as Any)";
+                const std::string convert = loose == "string" ? value + " as? String ?? \"\""
+                                            : loose == "number" ? value + " as? NSNumber ?? 0"
+                                            : loose == "boolean" ? value + " as? Bool ?? false"
+                                            : loose == "Object[]" ? value + " as? NSArray ?? []"
+                                                                  : value + " as? NSDictionary ?? [:]";
+                sinkMethods += I1 + "@objc(" + emit + ":) func " + emit + "(_ value: " + objcType + ")\n";
+                sendMethods += I1 + "public func " + e.name + "(_ value: " + s.type(*e.payload) + ") { emitter?." + emit + "(" + convert + ") }\n";
+            }
+            events = "/// " + module.name + "'s events as React Native's Objective-C base class (" + module.name +
+                     "SpecBase) sends them.\n/// The Objective-C++ module declares it conforms; the base class already implements it.\n@objc public protocol " +
+                     emitting + ": AnyObject {\n" + sinkMethods + "}\n\n/// Sends " + module.name +
+                     "'s events with their TypeScript types (to every JS listener).\npublic final class " + eventsClass + " {\n" + I1 +
+                     "private weak var emitter: " + emitting + "?\n\n" + I1 + "init(_ emitter: " + emitting + ") { self.emitter = emitter }\n\n" +
+                     sendMethods + "}\n\n";
+        }
         proto += "public extension " + typed + " {\n" + I1 + "func onTsCodegenError(_ method: String, _ error: " + P +
                  "TsCodegenError) {\n" + I2 + "NSLog(\"TsCodegen " + module.name + ".%@: %@\", method, error.description)\n" + I1 +
-                 "}\n}\n\n";
+                 "}\n" + (defaults.empty() ? "" : "\n" + defaults.substr(0, defaults.size() - 1)) + "}\n\n";
+        const std::string init = module.events.empty()
+                                     ? I1 + "@objc public init(impl: AnyObject) {\n"
+                                     : I1 + "@objc public init(impl: AnyObject, events emitter: " + emitting + ") {\n";
         std::string bridgeClass = "/// What the Objective-C++ module calls: React Native's values in, typed values out.\n@objc(" + bridge +
-                                  ")\npublic final class " + bridge + ": NSObject {\n" + I1 + "private let impl: " + typed + "\n\n" + I1 +
-                                  "@objc public init(impl: AnyObject) {\n" + I2 + "guard let typed = impl as? " + typed + " else {\n" + I3 +
+                                  ")\npublic final class " + bridge + ": NSObject {\n" + I1 + "private let impl: " + typed + "\n\n" + init +
+                                  I2 + "guard let typed = impl as? " + typed + " else {\n" + I3 +
                                   "fatalError(\"\\(type(of: impl)) must conform to " + typed + "\")\n" + I2 + "}\n" + I2 +
-                                  "self.impl = typed\n" + I1 + "}\n\n" + methods;
+                                  "self.impl = typed\n" + (module.events.empty() ? "" : I2 + "typed.events = " + eventsClass + "(emitter)\n") +
+                                  I1 + "}\n\n" + methods;
         while (bridgeClass.size() > 1 && bridgeClass.compare(bridgeClass.size() - 2, 2, "\n\n") == 0)
             bridgeClass.pop_back();
-        return swiftFileHeader(source) + proto + bridgeClass + "}\n";
+        return swiftFileHeader(source) + events + proto + bridgeClass + "}\n";
     }
 
 } // namespace ts_codegen

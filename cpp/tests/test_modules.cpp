@@ -125,21 +125,21 @@ TEST(Modules, RejectsWhatRnSpecsCantCarry)
         export interface Spec extends TurboModule {
           mixed(value: Mixed): void;
           answer(cb: (x: number) => number): void;
-          maybe?(): void;
           generic<T>(x: T): void;
           rest(...xs: number[]): void;
-          nothing(): Promise<void>;
           notAMethod: string;
+          readonly onMaybe: CodegenTypes.EventEmitter<Options | null>;
+          readonly onMixed: CodegenTypes.EventEmitter<Mixed>;
         }
     )");
     EXPECT_TRUE(hasError(f.result, "NativeTest.mixed: parameter 'value'")) << errorsOf(f.result);
     EXPECT_TRUE(hasError(f.result, "can be more than one kind of JS value"));
     EXPECT_TRUE(hasError(f.result, "NativeTest.answer: callback 'cb' must return void"));
-    EXPECT_TRUE(hasError(f.result, "NativeTest.maybe: optional methods aren't supported"));
     EXPECT_TRUE(hasError(f.result, "NativeTest.generic: generic methods aren't supported"));
     EXPECT_TRUE(hasError(f.result, "NativeTest.rest: rest parameters aren't supported"));
-    EXPECT_TRUE(hasError(f.result, "NativeTest.nothing: Promise<void> isn't supported"));
-    EXPECT_TRUE(hasError(f.result, "NativeTest.notAMethod: a TurboModule spec may only contain methods"));
+    EXPECT_TRUE(hasError(f.result, "NativeTest.notAMethod: a TurboModule spec may only contain methods and events"));
+    EXPECT_TRUE(hasError(f.result, "NativeTest.onMaybe: an event's value can't be null or undefined"));
+    EXPECT_TRUE(hasError(f.result, "NativeTest.onMixed: the event's value ('Mixed') can be more than one kind of JS value"));
 }
 
 TEST(Modules, SpecFileNameMustStartWithNative)
@@ -248,4 +248,71 @@ TEST(Platform, PassthroughRejectsWhatRnCantExpress)
     )");
     EXPECT_TRUE(hasError(f.result, "NativeTest.bad: @passthrough parameter 'byKey' uses Record / index signature")) << errorsOf(f.result);
     EXPECT_TRUE(hasError(f.result, "@passthrough parameter 'pair' uses a tuple"));
+}
+
+// Promise<void>, optional methods and events, on every side.
+TEST(Modules, PromiseVoidOptionalMethodsAndEvents)
+{
+    const ProgramFile f = parseSpec(R"(
+        import type {CodegenTypes, TurboModule} from 'react-native';
+        import type {Options, Event} from '../models/conf';
+        export interface Spec extends TurboModule {
+          save(options: Options): Promise<void>;
+          maybe?(id: string): void;
+          maybeOptions?: () => Options;
+          maybeFetch?(id: string): Promise<Options>;
+          readonly onEvent: CodegenTypes.EventEmitter<Event>;
+          readonly onCount: CodegenTypes.EventEmitter<number>;
+          readonly onReset: CodegenTypes.EventEmitter<void>;
+        }
+    )");
+    ASSERT_TRUE(f.result.errors.empty()) << errorsOf(f.result);
+    const ModuleSchema &m = f.result.modules[0];
+    ASSERT_EQ(m.methods.size(), 4u);
+    EXPECT_TRUE(m.methods[0].promise);
+    EXPECT_FALSE(m.methods[0].returns.has_value()); // Promise<void>
+    EXPECT_TRUE(m.methods[1].optional);
+    ASSERT_EQ(m.events.size(), 3u);
+    EXPECT_FALSE(m.events[2].payload.has_value());
+
+    const auto models = parseModels(R"(
+        export type Env = "prod" | "dev";
+        export interface Options { id: string; env: Env; retries?: number; }
+        export interface Event { at: number; }
+    )");
+    const std::string loose = generateLooseSpecTs(m, lookupIn(models), "x");
+    EXPECT_TRUE(has(loose, "import type {CodegenTypes, TurboModule} from 'react-native';"));
+    EXPECT_TRUE(has(loose, "save(options: Object): Promise<void>;"));
+    EXPECT_TRUE(has(loose, "maybe?: (id: string) => void;")); // RN reads optional methods in property form
+    EXPECT_TRUE(has(loose, "readonly onEvent: CodegenTypes.EventEmitter<Object>;"));
+    EXPECT_TRUE(has(loose, "readonly onReset: CodegenTypes.EventEmitter<void>;"));
+
+    const std::string base = generateTypedModuleBase(m, "AppSpecsJSI.h", {}, "x");
+    EXPECT_TRUE(has(base, "virtual AsyncPromise<std::nullptr_t> save(jsi::Runtime &rt, models::Options options) = 0;"));
+    EXPECT_TRUE(has(base, "virtual void maybe(jsi::Runtime &rt, std::string id)\n        {\n            (void)rt;\n            (void)id;\n        }"));
+    EXPECT_TRUE(has(base, "throw jsi::JSError(rt, \"NativeTest.maybeOptions is not implemented\");"));
+    EXPECT_TRUE(has(base, "promise.reject(Error(\"NativeTest.maybeFetch is not implemented\"));"));
+    EXPECT_TRUE(has(base, "void emitOnEvent(models::Event value)"));
+    EXPECT_TRUE(has(base, "NativeTestCxxSpec<NativeTestTyped>::template emitOnEvent<models::Event>(std::move(value));"));
+    EXPECT_TRUE(has(base, "using NativeTestCxxSpec<NativeTestTyped>::emitOnReset;"));
+
+    const std::string kt = generateKotlinModule(m, lookupIn(models), {"com.example"}, "x");
+    EXPECT_TRUE(has(kt, "fun save(options: Options, promise: TypedPromise<Unit>)"));
+    EXPECT_TRUE(has(kt, "TypedPromise(promise) { _: Unit -> null }"));
+    EXPECT_TRUE(has(kt, "fun maybeTyped(id: String) {}"));
+    EXPECT_TRUE(has(kt, "fun maybeFetch(id: String, promise: TypedPromise<Options>) = promise.reject(\"E_NOT_IMPLEMENTED\""));
+    EXPECT_TRUE(has(kt, "fun emitOnEventRaw(value: ReadableMap)\n    fun emitOnEventTyped(value: Event) = emitOnEventRaw("));
+    EXPECT_TRUE(has(kt, "fun emitOnCountRaw(value: Double)"));
+    EXPECT_FALSE(has(kt, "emitOnResetRaw")); // no value: React Native's emitOnReset() directly
+
+    const std::string sw = generateSwiftModule(m, lookupIn(models), {""}, "x");
+    EXPECT_TRUE(has(sw, "func save(_ options: Options, promise: TypedPromise<Void>)"));
+    EXPECT_TRUE(has(sw, "@objc public protocol NativeTestEventEmitting: AnyObject {"));
+    EXPECT_TRUE(has(sw, "@objc(emitOnEvent:) func emitOnEvent(_ value: NSDictionary)"));
+    EXPECT_TRUE(has(sw, "@objc(emitOnCount:) func emitOnCount(_ value: NSNumber)"));
+    EXPECT_TRUE(has(sw, "@objc func emitOnReset()"));
+    EXPECT_TRUE(has(sw, "public func onEvent(_ value: Event) { emitter?.emitOnEvent("));
+    EXPECT_TRUE(has(sw, "var events: NativeTestEvents! { get set }"));
+    EXPECT_TRUE(has(sw, "@objc public init(impl: AnyObject, events emitter: NativeTestEventEmitting)"));
+    EXPECT_TRUE(has(sw, "func maybe(_ id: String) {\n    }")); // protocol extension default
 }

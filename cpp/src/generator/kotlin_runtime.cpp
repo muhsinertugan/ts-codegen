@@ -94,6 +94,9 @@ class TypedPromise<T>(private val promise: Promise, private val encode: (T) -> A
     fun resolve(value: T) = promise.resolve(TsCodegenRN.toRn(encode(value)))
     fun reject(code: String, message: String, error: Throwable? = null) = promise.reject(code, message, error)
 }
+
+/** Promise<void>: resolve without a value. */
+fun TypedPromise<Unit>.resolve() = resolve(Unit)
 )KT";
     }
 

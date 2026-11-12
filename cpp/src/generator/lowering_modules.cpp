@@ -50,11 +50,31 @@ namespace ts_codegen::lowering
         std::vector<TsProp> members = d.type->methods;
         for (const TsProp &p : d.type->props)
         {
+            // `CodegenTypes.EventEmitter<T>` (or EventEmitter imported from React
+            // Native's CodegenTypes): an event, not a method
+            if (p.type->kind == TsType::Kind::Ref && p.type->args.size() == 1 &&
+                (p.type->name == "CodegenTypes.EventEmitter" || p.type->name == "EventEmitter"))
+            {
+                Ctx c;
+                c.file = &file;
+                c.owner = &file;
+                c.where = label + "." + p.name;
+                c.name = base + pascalCase(p.name);
+                try
+                {
+                    m.events.push_back(lowerEvent(p, c));
+                }
+                catch (const LowerError &e)
+                {
+                    error(&file, c.where + ": " + e.what());
+                }
+                continue;
+            }
             auto [u, uc] = unwrap(scopedIn(p.type, &file, nullptr), Ctx{});
             if (u->kind == TsType::Kind::Function)
                 members.push_back({p.name, p.optional, u, p.doc});
             else
-                error(&file, label + "." + p.name + ": a TurboModule spec may only contain methods");
+                error(&file, label + "." + p.name + ": a TurboModule spec may only contain methods and events (CodegenTypes.EventEmitter<T>)");
         }
         if (d.type->indexKey)
             error(&file, label + ": a TurboModule spec can't have an index signature");
@@ -79,17 +99,32 @@ namespace ts_codegen::lowering
     }
 
 
+    EventSchema Lowerer::lowerEvent(const TsProp &member, const Ctx &c)
+    {
+        if (member.optional)
+            fail("an event can't be optional");
+        EventSchema event;
+        event.name = member.name;
+        auto [payload, pc] = unwrap(scopedIn(member.type->args[0], c.file, nullptr), c);
+        if (isKeyword(payload, "void") || isKeyword(payload, "undefined"))
+            return event;
+        event.payload = lowerType(scopedIn(member.type->args[0], c.file, nullptr), c);
+        if (event.payload->kind == TypeRef::Kind::Optional)
+            fail("an event's value can't be null or undefined (React Native's rule); send an object with an optional field instead");
+        return event;
+    }
+
+
     MethodSchema Lowerer::lowerMethod(const TsProp &member, const Ctx &c)
     {
         const TsTypePtr &f = member.type;
-        if (member.optional)
-            fail("optional methods aren't supported");
         if (f->name.find("generic") != std::string::npos)
             fail("generic methods aren't supported");
         if (f->args.empty())
             fail("needs a return type");
         MethodSchema method;
         method.name = member.name;
+        method.optional = member.optional;
         method.passthrough = member.doc.find("@passthrough") != std::string::npos;
         for (const TsProp &param : f->props)
         {
@@ -143,7 +178,7 @@ namespace ts_codegen::lowering
             method.promise = true;
             auto [inner, ic] = unwrap(scoped(ret->args[0], rc), rc);
             if (isKeyword(inner, "void") || isKeyword(inner, "undefined"))
-                fail("Promise<void> isn't supported; resolve a value (e.g. Promise<boolean>)");
+                return method; // Promise<void>: resolves without a value
             method.returns = lowerType(scoped(ret->args[0], rc), retCtx);
             if (method.returns->kind == TypeRef::Kind::Optional)
                 fail("a Promise can't resolve to an optional value; resolve null-free data or reject");
@@ -205,6 +240,13 @@ namespace ts_codegen::lowering
                         check(r, "the result");
                     }
                 }
+        for (const auto &entry : modules_)
+            for (const ModuleSchema &m : entry.second)
+                for (const EventSchema &e : m.events)
+                    if (e.payload && looseSpecType(*e.payload, lk).empty())
+                        error(entry.first, m.name + "." + e.name + ": the event's value ('" + typeToCpp(*e.payload) +
+                                               "') can be more than one kind of JS value; React Native's generated spec "
+                                               "can't pass that through — wrap it in an object");
     }
 
 } // namespace ts_codegen::lowering

@@ -3,6 +3,7 @@
 // ===========================================================================
 #include "generator/module_emitter.hpp"
 
+#include <cctype>
 #include <cstddef>
 
 namespace ts_codegen
@@ -64,11 +65,18 @@ namespace ts_codegen
 
         std::string cppReturn(const MethodSchema &m)
         {
+            if (m.promise) // Promise<void>: React Native 0.80's AsyncPromise needs a value type; JS gets null
+                return "AsyncPromise<" + (m.returns ? cppValue(*m.returns) : std::string("std::nullptr_t")) + ">";
             if (!m.returns)
                 return "void";
-            if (m.promise)
-                return "AsyncPromise<" + cppValue(*m.returns) + ">";
             return cppValue(*m.returns);
+        }
+
+        // `name(params): R;`, or for an optional method `name?: (params) => R;`
+        // (React Native's codegen reads optional methods in property form).
+        std::string specMember(const MethodSchema &m, const std::string &params, const std::string &ret)
+        {
+            return m.optional ? "  " + m.name + "?: (" + params + ") => " + ret + ";\n" : "  " + m.name + "(" + params + "): " + ret + ";\n";
         }
 
     } // namespace
@@ -87,7 +95,7 @@ namespace ts_codegen
             std::string why;
             auto ts = [&](const TypeRef &t)
             { return rnCodegenType(t, lookup, decls, why); };
-            std::string out = "  " + method.name + "(";
+            std::string params;
             for (std::size_t i = 0; i < method.params.size(); ++i)
             {
                 const ParamSchema &p = method.params[i];
@@ -101,16 +109,16 @@ namespace ts_codegen
                 }
                 else
                     t = ts(p.type);
-                out += (i ? ", " : "") + p.name + (p.optional ? "?: " + (p.callback ? "(" + t + ")" : t) + " | null" : ": " + t);
+                params += (i ? ", " : "") + p.name + (p.optional ? "?: " + (p.callback ? "(" + t + ")" : t) + " | null" : ": " + t);
             }
-            out += "): ";
-            if (!method.returns)
-                out += "void";
-            else if (method.promise)
-                out += "Promise<" + ts(*method.returns) + ">";
+            std::string ret;
+            if (method.promise)
+                ret = "Promise<" + (method.returns ? ts(*method.returns) : std::string("void")) + ">";
+            else if (!method.returns)
+                ret = "void";
             else
-                out += ts(*method.returns);
-            return out + ";\n";
+                ret = ts(*method.returns);
+            return specMember(method, params, ret);
         }
     } // namespace
 
@@ -127,7 +135,7 @@ namespace ts_codegen
                           moduleBaseName(m) +
                           ") instead; the C++ side\n"
                           "// receives the real model types through Bridging<T>.\n"
-                          "import type {TurboModule} from 'react-native';\n"
+                          "import type {" + std::string(m.events.empty() ? "" : "CodegenTypes, ") + "TurboModule} from 'react-native';\n"
                           "import {TurboModuleRegistry} from 'react-native';\n\n";
         if (!decls.empty())
         {
@@ -142,20 +150,21 @@ namespace ts_codegen
         {
             if (method.passthrough)
                 continue;
-            out += "  " + method.name + "(";
+            std::string params, ret;
             for (std::size_t i = 0; i < method.params.size(); ++i)
-                out += (i == 0 ? "" : ", ") + looseParam(method.params[i], lookup);
-            out += "): ";
-            if (!method.returns)
-                out += "void";
-            else if (method.promise)
-                out += "Promise<" + looseOf(*method.returns, lookup) + ">";
+                params += (i == 0 ? "" : ", ") + looseParam(method.params[i], lookup);
+            if (method.promise)
+                ret = "Promise<" + (method.returns ? looseOf(*method.returns, lookup) : std::string("void")) + ">";
+            else if (!method.returns)
+                ret = "void";
             else if (method.returns->kind == TypeRef::Kind::Optional)
-                out += looseOf(method.returns->args[0], lookup) + " | null";
+                ret = looseOf(method.returns->args[0], lookup) + " | null";
             else
-                out += looseOf(*method.returns, lookup);
-            out += ";\n";
+                ret = looseOf(*method.returns, lookup);
+            out += specMember(method, params, ret);
         }
+        for (const EventSchema &e : m.events)
+            out += "  readonly " + e.name + ": CodegenTypes.EventEmitter<" + (e.payload ? looseOf(*e.payload, lookup) : std::string("void")) + ">;\n";
         return out + "}\n\nexport default TurboModuleRegistry.getEnforcing<Spec>('" + m.name + "');\n";
     }
 
@@ -184,7 +193,9 @@ namespace ts_codegen
                           "// in \"" + name + "Module.h\" (with a constructor taking the CallInvoker).\n"
                           "// React Native's generated " + spec + " calls these methods and converts\n"
                           "// every argument and result with Bridging<T>; callbacks are AsyncCallback\n"
-                          "// (callable from any thread) and promises AsyncPromise.\n"
+                          "// (callable from any thread) and promises AsyncPromise (Promise<void>:\n"
+                          "// AsyncPromise<std::nullptr_t>, resolve(nullptr)). Optional methods have a\n"
+                          "// default body; events are sent with the typed emitOn...() methods.\n"
                           "#include <" + rnSpecHeader + ">\n\n"
                           "#include <memory>\n#include <optional>\n#include <string>\n\n"
                           "#include <react/bridging/Function.h>\n#include <react/bridging/Promise.h>\n\n";
@@ -198,7 +209,36 @@ namespace ts_codegen
             out += "\n" + IND2 + "virtual " + cppReturn(method) + " " + method.name + "(jsi::Runtime &rt";
             for (const ParamSchema &p : method.params)
                 out += ", " + cppParam(p);
-            out += ") = 0;\n";
+            if (!method.optional)
+            {
+                out += ") = 0;\n";
+                continue;
+            }
+            // optional: a default body, so the module may leave it out
+            out += ")\n" + IND2 + "{\n";
+            if (!method.promise && !method.returns)
+                out += IND2 + "    (void)rt;\n";
+            for (const ParamSchema &p : method.params)
+                out += IND2 + "    (void)" + cppIdentifier(p.name) + ";\n";
+            if (method.promise)
+                out += IND2 + "    " + cppReturn(method) + " promise(rt, jsInvoker_);\n" + IND2 + "    promise.reject(Error(\"" +
+                       m.name + "." + method.name + " is not implemented\"));\n" + IND2 + "    return promise;\n";
+            else if (method.returns)
+                out += IND2 + "    throw jsi::JSError(rt, \"" + m.name + "." + method.name + " is not implemented\");\n";
+            out += IND2 + "}\n";
+        }
+        if (!m.events.empty())
+        {
+            out += "\n" + IND1 + "protected:\n" + IND2 + "// Events: send a value to every JS listener (from any thread).\n";
+            for (const EventSchema &e : m.events)
+            {
+                std::string emit = "emit" + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(e.name[0])))) + e.name.substr(1);
+                if (e.payload)
+                    out += IND2 + "void " + emit + "(" + cppValue(*e.payload) + " value)\n" + IND2 + "{\n" + IND2 + "    " + spec + "<" +
+                           typed + ">::template " + emit + "<" + cppValue(*e.payload) + ">(std::move(value));\n" + IND2 + "}\n";
+                else
+                    out += IND2 + "using " + spec + "<" + typed + ">::" + emit + ";\n";
+            }
         }
         return out + IND1 + "};\n\n} // namespace facebook::react\n";
     }

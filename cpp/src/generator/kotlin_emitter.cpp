@@ -9,6 +9,7 @@
 // Decoding reads the plain values ReadableMap.toHashMap() produces (Map, List,
 // String, Double, Boolean, null); every failure names its path.
 // ===========================================================================
+#include <cctype>
 #include <cstddef>
 #include <set>
 #include <utility>
@@ -609,11 +610,20 @@ namespace ts_codegen
                 params += (params.empty() ? "" : ", ") + field(p.name) + ": " + t;
             }
             std::string ret = "Unit";
+            const std::string resolved = m.returns ? k.type(*m.returns) : "Unit"; // Promise<void>: TypedPromise<Unit>
             if (m.promise)
-                params += (params.empty() ? "" : ", ") + std::string("promise: TypedPromise<") + k.type(*m.returns) + ">";
+                params += (params.empty() ? "" : ", ") + std::string("promise: TypedPromise<") + resolved + ">";
             else if (m.returns)
                 ret = k.type(*m.returns);
-            iface += I1 + "fun " + typedName + "(" + params + ")" + (ret == "Unit" ? "" : ": " + ret) + "\n\n";
+            std::string body; // optional methods: a default the module may keep
+            if (m.optional)
+            {
+                const std::string missing = str(module.name + "." + m.name + " is not implemented");
+                body = m.promise ? " = promise.reject(\"E_NOT_IMPLEMENTED\", " + missing + ")"
+                       : m.returns ? " = throw UnsupportedOperationException(" + missing + ")"
+                                   : " {}";
+            }
+            iface += I1 + "fun " + typedName + "(" + params + ")" + (ret == "Unit" ? "" : ": " + ret) + body + "\n\n";
 
             // --- RN-facing helper
             std::string rnParams;
@@ -644,7 +654,8 @@ namespace ts_codegen
             if (m.promise)
             {
                 rnParams += (rnParams.empty() ? "" : ", ") + std::string("promise: Promise");
-                args += I3 + "TypedPromise(promise) { v: " + k.type(*m.returns) + " -> " + k.encode(*m.returns, "v", 1) + " },\n";
+                args += I3 + (m.returns ? "TypedPromise(promise) { v: " + k.type(*m.returns) + " -> " + k.encode(*m.returns, "v", 1) + " },\n"
+                                         : std::string("TypedPromise(promise) { _: Unit -> null },\n"));
             }
             const std::string call = args.empty() ? typedName + "()" : typedName + "(\n" + args + I2 + ")";
             if (m.promise)
@@ -662,6 +673,25 @@ namespace ts_codegen
             else
                 helpers += "fun " + typed + "." + m.name + "FromJs(" + rnParams + ") {\n" + I1 + "try {\n" + I2 + call + "\n" + I1 +
                            "} catch (e: TsCodegenException) {\n" + I2 + "onTsCodegenError(" + str(m.name) + ", e)\n" + I1 + "}\n}\n\n";
+        }
+        if (!module.events.empty())
+            iface += I1 + "// --- events. Send one with emit<Event>Typed(value); implement each hook with one\n" + I1 +
+                     "// line forwarding to React Native's protected emitter, e.g.\n" + I1 +
+                     "//   override fun emitOnScoreRaw(value: ReadableMap) = emitOnScore(value)\n" + I1 +
+                     "// (an event without a value is sent with React Native's emit<Event>() directly).\n\n";
+        for (const EventSchema &e : module.events)
+        {
+            if (!e.payload)
+                continue;
+            const std::string emit = "emit" + std::string(1, static_cast<char>(std::toupper(static_cast<unsigned char>(e.name[0])))) + e.name.substr(1);
+            const std::string loose = looseSpecType(*e.payload, lookup);
+            const std::string javaType = loose == "string" ? "String" : loose == "number" ? "Double" : loose == "boolean" ? "Boolean"
+                                         : loose == "Object[]"                                       ? "ReadableArray"
+                                                                                                     : "ReadableMap";
+            const std::string value = "TsCodegenRN.toRn(" + k.encode(*e.payload, "value", 1) + ")";
+            const std::string convert = loose == "number" ? "(" + value + " as Number).toDouble()" : value + " as " + javaType;
+            iface += I1 + "fun " + emit + "Raw(value: " + javaType + ")\n" + I1 + "fun " + emit + "Typed(value: " + k.type(*e.payload) +
+                     ") = " + emit + "Raw(" + convert + ")\n\n";
         }
         iface += I1 + "/**\n" + I1 + " * Called when JS sent a value that doesn't match the TS type, for methods\n" + I1 +
                  " * returning void (an exception there would crash the app). Logs by default.\n" + I1 + " */\n" + I1 +

@@ -348,6 +348,7 @@ namespace ts_codegen::lowering
         void lowerModule(const TsFile &file, const TsDecl &d);
 
         MethodSchema lowerMethod(const TsProp &member, const Ctx &c);
+        EventSchema lowerEvent(const TsProp &member, const Ctx &c);
 
         // RN's generated spec converts each value with asString()/asObject()...
         // so every value must be exactly one JS kind.

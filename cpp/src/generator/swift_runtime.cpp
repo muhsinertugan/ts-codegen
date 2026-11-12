@@ -349,6 +349,11 @@ public final class @@TypedPromise<T> {
     public func resolve(_ value: T) { resolveBlock(encode(value)) }
     public func reject(_ code: String, _ message: String, _ error: Error? = nil) { rejectBlock(code, message, error) }
 }
+
+/// Promise<void>: resolve without a value.
+public extension @@TypedPromise where T == Void {
+    func resolve() { resolve(()) }
+}
 )SW";
         std::string out;
         for (std::size_t i = 0; i < text.size(); ++i)
