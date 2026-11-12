@@ -1397,5 +1397,178 @@
    "title": "T"
   },
   "error": "Feed.values[0]: unexpected null"
+ },
+ {
+  "name": "tuple elements: optional present, rest present",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a",
+    1
+   ],
+   "long": [
+    "b",
+    1,
+    2,
+    3
+   ],
+   "both": [
+    "c",
+    true,
+    4,
+    5
+   ]
+  }
+ },
+ {
+  "name": "tuple elements: optional missing or null, rest empty",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a",
+    null
+   ],
+   "long": [
+    "b"
+   ],
+   "both": [
+    "c"
+   ]
+  },
+  "roundTripAs": {
+   "short": [
+    "a"
+   ],
+   "long": [
+    "b"
+   ],
+   "both": [
+    "c"
+   ]
+  }
+ },
+ {
+  "name": "tuple elements: an empty optional before a rest is written as null",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a"
+   ],
+   "long": [
+    "b"
+   ],
+   "both": [
+    "c",
+    null,
+    7
+   ]
+  }
+ },
+ {
+  "name": "tuple too long for its optional elements",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a",
+    1,
+    2
+   ],
+   "long": [
+    "b"
+   ],
+   "both": [
+    "c"
+   ]
+  },
+  "error": "Spans.short: expected an array of 1 to 2 elements"
+ },
+ {
+  "name": "tuple shorter than its required elements",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a"
+   ],
+   "long": [],
+   "both": [
+    "c"
+   ]
+  },
+  "error": "Spans.long: expected an array of at least 1 elements"
+ },
+ {
+  "name": "rest element of the wrong type names its index",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a"
+   ],
+   "long": [
+    "b",
+    1,
+    "x"
+   ],
+   "both": [
+    "c"
+   ]
+  },
+  "error": "Spans.long[2]: expected a number"
+ },
+ {
+  "name": "integer brands round trip",
+  "type": "Counters",
+  "value": {
+   "count": -2147483648,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": 10
+  }
+ },
+ {
+  "name": "an integer brand rejects a fraction",
+  "type": "Counters",
+  "value": {
+   "count": 1.5,
+   "total": 0,
+   "history": []
+  },
+  "error": "Counters.count: expected an integer between -2147483648 and 2147483647"
+ },
+ {
+  "name": "int32 rejects a value out of range",
+  "type": "Counters",
+  "value": {
+   "count": 0,
+   "total": 0,
+   "history": [
+    1,
+    2147483648
+   ]
+  },
+  "error": "Counters.history[1]: expected an integer between -2147483648 and 2147483647"
+ },
+ {
+  "name": "int64 is limited to what a JS number holds exactly",
+  "type": "Counters",
+  "value": {
+   "count": 0,
+   "total": 9007199254740992,
+   "history": []
+  },
+  "error": "Counters.total: expected an integer between -9007199254740991 and 9007199254740991"
+ },
+ {
+  "name": "an integer brand rejects a string",
+  "type": "Counters",
+  "value": {
+   "count": "3",
+   "total": 0,
+   "history": []
+  },
+  "error": "Counters.count: expected an integer"
  }
 ]

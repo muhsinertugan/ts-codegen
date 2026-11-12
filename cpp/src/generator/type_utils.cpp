@@ -42,6 +42,8 @@ namespace ts_codegen
                 return "std::string";
             if (type.name == "number")
                 return "double"; // C++ double mirrors JS number
+            if (type.name == "int32" || type.name == "int64") // integer brands: checked on the wire
+                return prefix + (type.name == "int32" ? "support::Int32" : "support::Int64");
             return "bool";
         case TypeRef::Kind::Named:
             return prefix + type.name + (type.args.empty() ? "" : "<" + join(type.args, prefix) + ">");
@@ -64,6 +66,10 @@ namespace ts_codegen
             return "std::variant<" + join(type.args, prefix) + ">";
         case TypeRef::Kind::Tuple:
             return prefix + "support::Tuple<" + join(type.args, prefix) + ">";
+        case TypeRef::Kind::OptionalElement:
+            return prefix + "support::Opt<" + typeToCpp(type.args[0], prefix) + ">";
+        case TypeRef::Kind::RestElement:
+            return prefix + "support::Rest<" + typeToCpp(type.args[0], prefix) + ">";
         case TypeRef::Kind::Box:
             return prefix + "support::Box<" + typeToCpp(type.args[0], prefix) + ">";
         case TypeRef::Kind::Json:
@@ -79,7 +85,7 @@ namespace ts_codegen
         {
         case TypeRef::Kind::Primitive:
             k.string = type.name == "string";
-            k.number = type.name == "number";
+            k.number = type.name == "number" || type.name == "int32" || type.name == "int64";
             k.boolean = type.name == "boolean";
             break;
         case TypeRef::Kind::Named:
@@ -98,12 +104,14 @@ namespace ts_codegen
         }
         case TypeRef::Kind::Array:
         case TypeRef::Kind::Tuple:
+        case TypeRef::Kind::RestElement:
             k.array = true;
             break;
         case TypeRef::Kind::Map:
             k.object = true;
             break;
         case TypeRef::Kind::Optional:
+        case TypeRef::Kind::OptionalElement:
         case TypeRef::Kind::Box:
             k = wireKinds(type.args[0], lookup);
             break;
@@ -182,7 +190,7 @@ namespace ts_codegen
         switch (t.kind)
         {
         case TypeRef::Kind::Primitive:
-            return t.name;
+            return t.name == "int32" || t.name == "int64" ? "number" : t.name; // RN's own types: a JS number
         case TypeRef::Kind::Array:
         {
             const std::string e = rnCodegenType(t.args[0], lookup, decls, why);
@@ -274,6 +282,8 @@ namespace ts_codegen
             why = "a union of different types";
             return "";
         case TypeRef::Kind::Tuple:
+        case TypeRef::Kind::OptionalElement:
+        case TypeRef::Kind::RestElement:
             why = "a tuple";
             return "";
         case TypeRef::Kind::Box:

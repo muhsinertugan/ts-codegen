@@ -149,3 +149,25 @@ export interface Feed {
   keys: ArticleKey[];
   title: Title;
 }
+
+// Tuples with optional and rest elements: [A, B?] may end early (a missing or
+// null element is empty), [A, ...B[]] continues with any number of B.
+export interface Spans {
+  short: [string, number?];
+  long: [label: string, ...values: number[]];
+  both: [string, boolean?, ...number[]];
+}
+
+// Key remapping: renamed keys keep the value and `?` of the original key.
+export type SpanGetters = { [K in keyof Spans as `get${Capitalize<string & K>}`]?: Spans[K] };
+
+// Integer brands: whole numbers, checked on the wire (1.5 or 2^40 is an error).
+export type Int32 = number & { readonly __brand: "int32" };
+export type Int64 = number & { readonly __brand: "int64" };
+
+export interface Counters {
+  count: Int32;
+  total: Int64;
+  history: Int32[];
+  limit?: Int32;
+}

@@ -48,7 +48,7 @@ namespace ts_codegen
     {
         enum class Kind
         {
-            Primitive, // name: "string" | "number" | "boolean"
+            Primitive, // name: "string" | "number" | "boolean" | "int32" | "int64" (integer brands of number)
             Named,     // name: enum/struct/alias name; args: template arguments
             TypeParam, // name: the parameter (inside a generic struct)
             Array,     // args: [element]
@@ -56,6 +56,10 @@ namespace ts_codegen
             Optional,  // args: [inner]
             Variant,   // args: alternatives; name: discriminant property ("" = by JS/JSON kind)
             Tuple,     // args: elements
+            // Tuple elements only (TS `[A, B?]`, `[A, ...B[]]`): may be absent at the
+            // end of the array / the rest of the array. C++ support::Opt<T> / support::Rest<T>.
+            OptionalElement, // args: [element type]
+            RestElement,     // args: [element type]
             Box,       // args: [inner] — indirection that breaks a recursive by-value cycle
             Json       // any / unknown / object
         };

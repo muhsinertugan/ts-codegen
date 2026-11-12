@@ -164,6 +164,21 @@ object TsCodegen {
         else -> value
     }
 
+    // Integer brands: a whole number in range (int64: what a JS number holds exactly).
+    fun int32(value: Any?, path: String): Int = integer(value, -2147483648.0, 2147483647.0) { path }.toInt()
+    fun int32(value: Any?, parent: String, key: String): Int = integer(value, -2147483648.0, 2147483647.0) { at(parent, key) }.toInt()
+    fun int32(value: Any?, parent: String, index: Int): Int = integer(value, -2147483648.0, 2147483647.0) { at(parent, index) }.toInt()
+    fun int64(value: Any?, path: String): Long = integer(value, -9007199254740991.0, 9007199254740991.0) { path }.toLong()
+    fun int64(value: Any?, parent: String, key: String): Long = integer(value, -9007199254740991.0, 9007199254740991.0) { at(parent, key) }.toLong()
+    fun int64(value: Any?, parent: String, index: Int): Long = integer(value, -9007199254740991.0, 9007199254740991.0) { at(parent, index) }.toLong()
+
+    inline fun integer(value: Any?, min: Double, max: Double, path: () -> String): Double {
+        val d = (value as? Number)?.toDouble() ?: throw expected("an integer", value, path())
+        if (d < min || d > max || d != Math.rint(d))
+            throw TsCodegenException(path(), "expected an integer between ${min.toLong()} and ${max.toLong()}, got ${describe(value)}")
+        return d
+    }
+
     fun expected(what: String, value: Any?, path: String) = TsCodegenException(path, "expected $what, got ${describe(value)}")
 
     /** A required key must be present (its value may still be null for `T | null`). */
@@ -188,6 +203,29 @@ object TsCodegen {
     }
 
     inline fun <T> tuple(value: Any?, path: String, size: Int, build: (List<Any?>, String) -> T): T = build(tuple(value, path, size), path)
+
+    /** A tuple with optional ([A, B?]) or rest ([A, ...B[]]) elements: `max` -1 means no limit. */
+    inline fun <T> tuple(value: Any?, path: String, min: Int, max: Int, build: (List<Any?>, String) -> T): T {
+        val list = value as? List<*> ?: throw TsCodegenException(path, "expected an array (tuple), got ${describe(value)}")
+        if (list.size < min || (max >= 0 && list.size > max))
+            throw TsCodegenException(path, "expected an array of ${if (max < 0) "at least $min" else "$min to $max"} elements (tuple), got ${list.size}")
+        return build(list, path)
+    }
+
+    /** The rest of a tuple's array from `from` on; `decode` gets each element with the tuple's path and its index. */
+    inline fun <T> rest(list: List<Any?>, from: Int, path: String, decode: (Any?, String, Int) -> T): List<T> {
+        val out = ArrayList<T>(maxOf(0, list.size - from))
+        for (i in from until list.size) out.add(decode(list[i], path, i))
+        return out
+    }
+
+    /** A tuple's array: trailing empty optional elements (from `required` on) are left off; `rest` continues it. */
+    fun tupleOut(items: List<Any?>, required: Int, rest: List<Any?>?): List<Any?> {
+        if (rest != null && rest.isNotEmpty()) return items + rest
+        var end = items.size
+        while (end > required && items[end - 1] == null) end--
+        return items.subList(0, end).toList()
+    }
 
     /** `decode` gets each value with the object's path and its key. */
     inline fun <V> stringMap(value: Any?, path: String, decode: (Any?, String, String) -> V): Map<String, V> =

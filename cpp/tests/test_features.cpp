@@ -7,6 +7,10 @@
 // ===========================================================================
 #include <gtest/gtest.h>
 
+#include <cstdint>
+#include <limits>
+#include <type_traits>
+
 #include <nlohmann/json.hpp>
 
 #include "generated/fixtures/ts_features.hpp"
@@ -197,4 +201,85 @@ TEST(Features, UnknownEnumValuesAndMissingFieldsThrow)
     json shortTuple = articleJson();
     shortTuple["position"] = json::array({1});
     EXPECT_THROW((void)shortTuple.get<models::Article>(), std::invalid_argument);
+}
+
+TEST(Features, TupleOptionalAndRestElements)
+{
+    // optional present, rest present: unchanged both ways
+    const json full = json::parse(R"({"short": ["a", 1], "long": ["b", 1, 2, 3], "both": ["c", true, 4, 5]})");
+    const auto s = full.get<models::Spans>();
+    EXPECT_EQ(std::get<1>(s.short_), 1.0);
+    EXPECT_EQ(std::get<1>(s.long_), (std::vector<double>{1, 2, 3}));
+    EXPECT_EQ(std::get<1>(s.both), true);
+    EXPECT_EQ(json(s), full);
+
+    // a missing or null optional element is empty, and is left off again
+    const auto empty = json::parse(R"({"short": ["a", null], "long": ["b"], "both": ["c"]})").get<models::Spans>();
+    EXPECT_FALSE(std::get<1>(empty.short_).has_value());
+    EXPECT_TRUE(std::get<1>(empty.long_).empty());
+    EXPECT_EQ(json(empty), json::parse(R"({"short": ["a"], "long": ["b"], "both": ["c"]})"));
+
+    // an empty optional before a non-empty rest stays in place, as null
+    const json gap = json::parse(R"({"short": ["a"], "long": ["b"], "both": ["c", null, 7]})");
+    EXPECT_EQ(json(gap.get<models::Spans>()), gap);
+    EXPECT_EQ(gap.get<models::Spans>(), gap.get<models::Spans>()); // Opt / Rest compare like optional / vector
+
+    auto error = [](const char *payload)
+    {
+        try
+        {
+            (void)json::parse(payload).get<models::Spans>();
+        }
+        catch (const std::exception &e)
+        {
+            return std::string(e.what());
+        }
+        return std::string("no error");
+    };
+    EXPECT_EQ(error(R"({"short": ["a", 1, 2], "long": ["b"], "both": ["c"]})"), "expected an array of 1 to 2 elements (tuple)");
+    EXPECT_EQ(error(R"({"short": ["a"], "long": [], "both": ["c"]})"), "expected an array of at least 1 elements (tuple)");
+}
+
+TEST(Features, MappedTypeKeyRemapping)
+{
+    const json payload = json::parse(R"({"getShort": ["a", 1], "getBoth": ["c"]})");
+    const auto g = payload.get<models::SpanGetters>();
+    EXPECT_TRUE(g.getShort.has_value());
+    EXPECT_FALSE(g.getLong.has_value());
+    EXPECT_EQ(json(g), payload);
+}
+
+TEST(Features, IntegerBrandsAreCheckedOnTheWire)
+{
+    const json ok = json::parse(R"({"count": -2147483648, "total": 9007199254740991, "history": [0, 1, 2147483647], "limit": 10})");
+    const auto c = ok.get<models::Counters>();
+    static_assert(std::is_same_v<decltype(c.count), models::support::Int32>);
+    static_assert(std::is_same_v<decltype(c.total), models::support::Int64>);
+    EXPECT_EQ(c.count, std::numeric_limits<std::int32_t>::min());
+    std::int64_t total = c.total; // converts like the integer it holds
+    EXPECT_EQ(total, 9007199254740991LL);
+    EXPECT_EQ(c.history.at(2) + 0, 2147483647);
+    EXPECT_EQ(json(c), ok);
+
+    auto error = [](const char *payload)
+    {
+        try
+        {
+            (void)json::parse(payload).get<models::Counters>();
+        }
+        catch (const std::exception &e)
+        {
+            return std::string(e.what());
+        }
+        return std::string("no error");
+    };
+    EXPECT_EQ(error(R"({"count": 1.5, "total": 0, "history": []})"), "expected an integer between -2147483648 and 2147483647, got 1.5");
+    EXPECT_EQ(error(R"({"count": 0, "total": 9007199254740992, "history": []})"),
+              "expected an integer between -9007199254740991 and 9007199254740991, got 9007199254740992");
+    EXPECT_EQ(error(R"({"count": "3", "total": 0, "history": []})"), "expected an integer, got string");
+
+    models::support::Int32 n = 41;
+    ++n;
+    n += 8;
+    EXPECT_EQ(n, 50);
 }

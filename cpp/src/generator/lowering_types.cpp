@@ -71,12 +71,32 @@ namespace ts_codegen::lowering
             return makeWrapper(TypeRef::Kind::Array, lowerType(scoped(t->args[0], c), c.child("Item")));
         case TsType::Kind::Tuple:
         {
+            // [A, B?] -> Tuple<A, Opt<B>>: B may be missing (or null) at the end.
+            // [A, ...B[]] -> Tuple<A, Rest<B>>: the rest of the array.
             TypeRef tuple{TypeRef::Kind::Tuple, "", {}, {}};
+            bool sawOptional = false;
             for (std::size_t i = 0; i < t->args.size(); ++i)
             {
-                if (t->tupleFlags[i] != 0)
-                    fail("optional and rest tuple elements aren't supported; use an array or a struct");
-                tuple.args.push_back(lowerType(scoped(t->args[i], c), c.child("Item" + std::to_string(i))));
+                const int flag = t->tupleFlags[i];
+                TypeRef element = lowerType(scoped(t->args[i], c), c.child("Item" + std::to_string(i)));
+                if (flag == 2)
+                {
+                    if (i + 1 != t->args.size())
+                        fail("a rest element ('...') must be the last element of a tuple");
+                    if (element.kind != TypeRef::Kind::Array)
+                        fail("a rest element ('...') must be an array type, like ...string[]");
+                    element = makeWrapper(TypeRef::Kind::RestElement, element.args[0]);
+                }
+                else if (flag == 1)
+                {
+                    sawOptional = true;
+                    if (element.kind == TypeRef::Kind::Optional) // [A, (B | null)?]: absent and null are the same here
+                        element = element.args[0];
+                    element = makeWrapper(TypeRef::Kind::OptionalElement, std::move(element));
+                }
+                else if (sawOptional)
+                    fail("a required tuple element can't follow an optional one");
+                tuple.args.push_back(std::move(element));
             }
             return tuple;
         }
@@ -85,7 +105,10 @@ namespace ts_codegen::lowering
         case TsType::Kind::Intersection:
         {
             // Branded primitive: `string & { __brand: "UserId" }` is a string on the wire.
+            // Two brands are integers: `number & { __brand: "int32" }` (-2^31..2^31-1)
+            // and "int64" (limited to +-2^53-1, what a JS number holds exactly).
             std::optional<std::string> primitive;
+            std::optional<std::string> integer;
             bool restAreObjects = true;
             for (const TsTypePtr &m : t->args)
             {
@@ -94,9 +117,20 @@ namespace ts_codegen::lowering
                     primitive = u->name;
                 else if (u->kind != TsType::Kind::Object)
                     restAreObjects = false;
+                else
+                    for (const TsProp &p : u->props)
+                        if (p.name == "__brand")
+                            if (auto [b, bc] = unwrap(scoped(p.type, uc), uc);
+                                b->kind == TsType::Kind::Literal && b->literal.kind == Literal::Kind::String &&
+                                (b->literal.text == "int32" || b->literal.text == "int64"))
+                                integer = b->literal.text;
             }
             if (primitive && restAreObjects)
+            {
+                if (integer && *primitive == "number")
+                    return makePrimitive(*integer);
                 return makePrimitive(*primitive);
+            }
             return synthStruct(objectShape(t, c), c.name, typeText(t), c);
         }
         case TsType::Kind::Object:

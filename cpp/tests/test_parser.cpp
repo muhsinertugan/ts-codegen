@@ -263,6 +263,44 @@ TEST(Parser, EvaluatesUtilityTypes)
     EXPECT_EQ(memberWires(*findModel(s, "Key")), (std::vector<std::string>{"Id=id", "Name=name"}));
 }
 
+TEST(Parser, MappedTypesCanRemapKeys)
+{
+    const auto s = parseClean(R"(
+        interface User { id: string; name: string; email?: string; }
+        export type Getters = { [K in keyof User as `get${Capitalize<string & K>}`]: User[K] };
+        export type WithoutId = { [K in keyof User as Exclude<K, "id">]: User[K] };
+        export type Events = { [K in "open" | "close" as `${K}Changed` | `${K}Failed`]: boolean };
+        export type None = { [K in keyof User as never]: User[K] };
+    )");
+    // renamed, with the value and `?` of the original key
+    EXPECT_EQ(cppOf(s, "Getters", "getId"), "std::string");
+    EXPECT_EQ(cppOf(s, "Getters", "getEmail"), "std::optional<std::string>");
+    EXPECT_EQ(findModel(s, "Getters")->fields.size(), 3u);
+    // `never` drops a key
+    EXPECT_EQ(findField(*findModel(s, "WithoutId"), "id"), nullptr);
+    EXPECT_EQ(cppOf(s, "WithoutId", "name"), "std::string");
+    // several literals split a key
+    EXPECT_EQ(findModel(s, "Events")->fields.size(), 4u);
+    EXPECT_EQ(cppOf(s, "Events", "closeFailed"), "bool");
+    EXPECT_EQ(findModel(s, "None")->fields.size(), 0u);
+}
+
+TEST(Parser, TuplesCanHaveOptionalAndRestElements)
+{
+    const auto s = parseClean(R"(
+        export interface Spans {
+          short: [string, number?];
+          long: [string, ...number[]];
+          both: [label: string, flag?: boolean, ...rest: number[]];
+          nullable: [string, (number | null)?];
+        }
+    )");
+    EXPECT_EQ(cppOf(s, "Spans", "short"), "support::Tuple<std::string, support::Opt<double>>");
+    EXPECT_EQ(cppOf(s, "Spans", "long"), "support::Tuple<std::string, support::Rest<double>>");
+    EXPECT_EQ(cppOf(s, "Spans", "both"), "support::Tuple<std::string, support::Opt<bool>, support::Rest<double>>");
+    EXPECT_EQ(cppOf(s, "Spans", "nullable"), "support::Tuple<std::string, support::Opt<double>>"); // absent == null here
+}
+
 TEST(Parser, FlattensExtendsAndIntersections)
 {
     const auto s = parseClean(R"(
@@ -432,9 +470,12 @@ TEST(Parser, ReportsEverythingItCannotRepresent)
           shapes: { a: string } | { b: string };
           ghost: Missing;
           pkg: Thing;
-          opt: [string, number?];
+          optThenRequired: [string, number?, boolean];
+          restInMiddle: [string, ...number[], boolean];
+          restNotArray: [string, ...string];
           cond: Cond<string>;
-          remap: { [K in "a" as `x${K}`]: string };
+          remapOpen: { [K in "a" as string]: string };
+          remapClash: { [K in "a" | "b" as "same"]: string };
         }
     )");
     EXPECT_TRUE(hasError(r, "Json: recursive type alias 'Json'"));
@@ -451,9 +492,12 @@ TEST(Parser, ReportsEverythingItCannotRepresent)
     EXPECT_TRUE(hasError(r, "Beast.shapes: a union of object types needs a property that tells them apart"));
     EXPECT_TRUE(hasError(r, "Beast.ghost: unknown type 'Missing'"));
     EXPECT_TRUE(hasError(r, "Beast.pkg: 'Thing' comes from package 'some-package'"));
-    EXPECT_TRUE(hasError(r, "Beast.opt: optional and rest tuple elements aren't supported"));
+    EXPECT_TRUE(hasError(r, "Beast.optThenRequired: a required tuple element can't follow an optional one"));
+    EXPECT_TRUE(hasError(r, "Beast.restInMiddle: a rest element ('...') must be the last element of a tuple"));
+    EXPECT_TRUE(hasError(r, "Beast.restNotArray: a rest element ('...') must be an array type"));
     EXPECT_TRUE(hasError(r, "Beast.cond: conditional types aren't supported"));
-    EXPECT_TRUE(hasError(r, "Beast.remap: key remapping ('as')"));
+    EXPECT_TRUE(hasError(r, "Beast.remapOpen: the 'as' clause of a mapped type must evaluate to string literals for key 'a'"));
+    EXPECT_TRUE(hasError(r, "Beast.remapClash: the 'as' clause maps two keys to 'same'"));
 }
 
 TEST(Parser, ReportsSyntaxErrorsWithTheirLine)

@@ -77,7 +77,7 @@ namespace ts_codegen::ts
             TypeQuery,     // name: `typeof name`
             Template,      // quasis + args (holes)
             Conditional,   // T extends U ? X : Y
-            Mapped,        // name: key parameter; args: [keys, value]; mappedOptional
+            Mapped,        // name: key parameter; args: [keys, value, (as-type)]; mappedOptional, mappedHasAs
             Scoped,        // args: [inner]; resolve names in `scope` with `bindings` (generic substitution)
             ParamRef,      // name: a type parameter of the generic struct being emitted (-> template param)
             Unsupported    // name: description

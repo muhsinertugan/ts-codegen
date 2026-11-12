@@ -87,7 +87,7 @@ namespace ts_codegen
                 switch (t.kind)
                 {
                 case TypeRef::Kind::Primitive:
-                    return t.name == "string" ? "String" : t.name == "number" ? "Double" : "Boolean";
+                    return t.name == "string" ? "String" : t.name == "number" ? "Double" : t.name == "int32" ? "kotlin.Int" : t.name == "int64" ? "kotlin.Long" : "Boolean"; // qualified: models often name an alias Int
                 case TypeRef::Kind::Named:
                 {
                     const std::vector<TypeRef> args = filledArgs(t, lookup_);
@@ -121,6 +121,13 @@ namespace ts_codegen
                         out += (i ? ", " : "") + type(t.args[i]);
                     return out + ">";
                 }
+                case TypeRef::Kind::OptionalElement:
+                {
+                    const std::string inner = type(t.args[0]);
+                    return inner.back() == '?' ? inner : inner + "?";
+                }
+                case TypeRef::Kind::RestElement:
+                    return "List<" + type(t.args[0]) + ">";
                 case TypeRef::Kind::Box:
                     return type(t.args[0]);
                 case TypeRef::Kind::Json:
@@ -141,7 +148,7 @@ namespace ts_codegen
                 switch (t.kind)
                 {
                 case TypeRef::Kind::Primitive:
-                    return "TsCodegen." + std::string(t.name == "string" ? "string" : t.name == "number" ? "number" : "boolean") +
+                    return "TsCodegen." + (t.name == "string" || t.name == "number" || t.name == "int32" || t.name == "int64" ? t.name : "boolean") +
                            "(" + v + ", " + p.args() + ")";
                 case TypeRef::Kind::Named:
                 {
@@ -177,12 +184,30 @@ namespace ts_codegen
                     return q(variantName(t)) + ".fromJs(" + v + ", " + full + ")";
                 case TypeRef::Kind::Tuple:
                 {
-                    std::string out = "TsCodegen.tuple(" + v + ", " + full + ", " + std::to_string(t.args.size()) + ") { " + e +
-                                      ", " + pv + " -> " + q("Tuple") + std::to_string(t.args.size()) + "(";
+                    const TupleBounds b = tupleBounds(t);
+                    const std::string bounds = b.fixed() ? std::to_string(b.size)
+                                                         : std::to_string(b.required) + ", " + (b.rest ? "-1" : std::to_string(b.size));
+                    std::string out = "TsCodegen.tuple(" + v + ", " + full + ", " + bounds + ") { " + e + ", " + pv + " -> " +
+                                      q("Tuple") + std::to_string(t.args.size()) + "(";
                     for (std::size_t i = 0; i < t.args.size(); ++i)
-                        out += (i ? ", " : "") + decode(t.args[i], e + "[" + std::to_string(i) + "]", PathExpr(pv, std::to_string(i)), depth + 1);
+                    {
+                        const std::string index = std::to_string(i);
+                        const TypeRef &el = t.args[i];
+                        const std::string x = "x" + std::to_string(depth);
+                        if (el.kind == TypeRef::Kind::OptionalElement)
+                            out += (i ? ", " : "") + std::string("TsCodegen.optional(") + e + ".getOrNull(" + index + ")) { " + x + " -> " +
+                                   decode(el.args[0], x, PathExpr(pv, index), depth + 1) + " }";
+                        else if (el.kind == TypeRef::Kind::RestElement)
+                            out += (i ? ", " : "") + std::string("TsCodegen.rest(") + e + ", " + index + ", " + pv + ") { " + x + ", " +
+                                   pv + "r, " + x + "i -> " + decode(el.args[0], x, PathExpr(pv + "r", x + "i"), depth + 1) + " }";
+                        else
+                            out += (i ? ", " : "") + decode(el, e + "[" + index + "]", PathExpr(pv, index), depth + 1);
+                    }
                     return out + ") }";
                 }
+                case TypeRef::Kind::OptionalElement:
+                case TypeRef::Kind::RestElement:
+                    return v; // only inside a tuple, handled there
                 case TypeRef::Kind::Box:
                     return decode(t.args[0], v, p, depth);
                 case TypeRef::Kind::Json:
@@ -198,6 +223,8 @@ namespace ts_codegen
                 switch (t.kind)
                 {
                 case TypeRef::Kind::Primitive:
+                    // React Native's makeNativeArray takes Int and Double, not Long
+                    return t.name == "int64" ? x + ".toDouble()" : x;
                 case TypeRef::Kind::Json:
                     return x;
                 case TypeRef::Kind::Named:
@@ -232,11 +259,32 @@ namespace ts_codegen
                     return x + ".toJs()";
                 case TypeRef::Kind::Tuple:
                 {
-                    std::string out = "listOf(";
+                    const TupleBounds b = tupleBounds(t);
+                    if (b.fixed())
+                    {
+                        std::string out = "listOf(";
+                        for (std::size_t i = 0; i < t.args.size(); ++i)
+                            out += (i ? ", " : "") + encode(t.args[i], x + "." + tupleField(i), depth + 1);
+                        return out + ")";
+                    }
+                    // trailing empty optional elements are left off; a rest continues the array
+                    std::string items, rest = "null";
                     for (std::size_t i = 0; i < t.args.size(); ++i)
-                        out += (i ? ", " : "") + encode(t.args[i], x + "." + tupleField(i), depth + 1);
-                    return out + ")";
+                    {
+                        const TypeRef &el = t.args[i];
+                        const std::string field = x + "." + tupleField(i);
+                        if (el.kind == TypeRef::Kind::RestElement)
+                            rest = field + ".map { " + e + " -> " + encode(el.args[0], e, depth + 1) + " }";
+                        else
+                            items += (items.empty() ? "" : ", ") +
+                                     (el.kind == TypeRef::Kind::OptionalElement ? field + "?.let { " + e + " -> " + encode(el.args[0], e, depth + 1) + " }"
+                                                                                : encode(el, field, depth + 1));
+                    }
+                    return "TsCodegen.tupleOut(listOf(" + items + "), " + std::to_string(b.required) + ", " + rest + ")";
                 }
+                case TypeRef::Kind::OptionalElement:
+                case TypeRef::Kind::RestElement:
+                    return x; // only inside a tuple, handled there
                 case TypeRef::Kind::Box:
                     return encode(t.args[0], x, depth);
                 }

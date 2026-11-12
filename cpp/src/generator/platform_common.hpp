@@ -43,6 +43,29 @@ namespace ts_codegen::platform
         }
     };
 
+    // Length bounds of a tuple with optional / rest elements ([A, B?], [A, ...B[]]).
+    struct TupleBounds
+    {
+        std::size_t required = 0;      // leading required elements
+        std::size_t size = 0;          // elements, the rest element included
+        bool rest = false;             // the last element is a rest
+        bool fixed() const { return required == size; }
+    };
+
+    inline TupleBounds tupleBounds(const TypeRef &t)
+    {
+        TupleBounds b;
+        b.size = t.args.size();
+        for (const TypeRef &e : t.args)
+        {
+            if (e.kind == TypeRef::Kind::RestElement)
+                b.rest = true;
+            else if (e.kind != TypeRef::Kind::OptionalElement)
+                ++b.required;
+        }
+        return b;
+    }
+
     // An enum decodes like a leaf (its errors are a string/number check).
     inline bool isEnumType(const TypeRef &t, const SchemaLookup &lookup)
     {
@@ -118,7 +141,7 @@ namespace ts_codegen::platform
             switch (alt.kind)
             {
             case TypeRef::Kind::Primitive:
-                name = alt.name == "string" ? "StringValue" : alt.name == "number" ? "NumberValue" : "BooleanValue";
+                name = alt.name == "string" ? "StringValue" : alt.name == "boolean" ? "BooleanValue" : "NumberValue";
                 break;
             case TypeRef::Kind::Array:
                 name = "ListValue";

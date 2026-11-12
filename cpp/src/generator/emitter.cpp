@@ -50,7 +50,7 @@ namespace ts_codegen
             switch (t.kind)
             {
             case TypeRef::Kind::Primitive:
-                if (t.name == "number")
+                if (t.name == "number" || t.name == "int32" || t.name == "int64")
                     return "{0}";
                 if (t.name == "boolean")
                     return "{false}";

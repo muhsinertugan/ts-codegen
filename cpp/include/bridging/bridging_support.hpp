@@ -9,7 +9,7 @@
 // React Native already bridges std::string, double, bool, std::vector,
 // std::optional and string-keyed maps. This adds the rest the models use:
 //   std::map<Enum, V> / std::unordered_map<double, V>  (Record with enum/number keys)
-//   support::Box<T>, support::Tuple<Ts...>, nlohmann::json (any / unknown)
+//   support::Box<T>, support::Tuple<Ts...> (incl. Opt / Rest elements), nlohmann::json (any / unknown)
 // plus the helpers generated struct conversions call (field paths in errors,
 // required/optional fields, literal-typed fields).
 //
@@ -187,6 +187,29 @@ namespace facebook::react
         }
     };
 
+    // Integer brands: a JS number that is a whole number in range (React
+    // Native's own Bridging<int> would truncate 1.5 and wrap 2^40).
+    template <typename I>
+    struct Bridging<models::support::Int<I>>
+    {
+        static models::support::Int<I> fromJs(jsi::Runtime &rt, const jsi::Value &value)
+        {
+            using models::bridging_support::numberToKey;
+            if (!value.isNumber())
+                throw jsi::JSError(rt, "expected an integer, got " + value.toString(rt).utf8(rt));
+            const double d = value.getNumber();
+            if (!models::support::Int<I>::fits(d))
+                throw jsi::JSError(rt, "expected an integer between " + numberToKey(rt, models::support::Int<I>::min) + " and " +
+                                           numberToKey(rt, models::support::Int<I>::max) + ", got " + numberToKey(rt, d));
+            return models::support::Int<I>(static_cast<I>(d));
+        }
+
+        static jsi::Value toJs(jsi::Runtime &, const models::support::Int<I> &value)
+        {
+            return jsi::Value(static_cast<double>(value.value()));
+        }
+    };
+
     template <typename T>
     struct Bridging<models::support::Box<T>>
     {
@@ -203,21 +226,54 @@ namespace facebook::react
         }
     };
 
+    // Same rules as the JSON serializer: support::Opt elements may be missing
+    // (or null) at the end and are left off when empty; support::Rest takes
+    // the rest of the array.
     template <typename... Ts>
     struct Bridging<models::support::Tuple<Ts...>>
     {
+        using Shape = models::support::TupleShape<Ts...>;
+
         static models::support::Tuple<Ts...> fromJs(jsi::Runtime &rt, const jsi::Array &value,
                                                     const std::shared_ptr<CallInvoker> &jsInvoker)
         {
-            if (value.length(rt) != sizeof...(Ts))
-                throw jsi::JSError(rt, "expected an array of " + std::to_string(sizeof...(Ts)) + " elements (tuple)");
-            return fromJs(rt, value, jsInvoker, std::index_sequence_for<Ts...>{});
+            const std::size_t n = value.length(rt);
+            if constexpr (Shape::fixed)
+            {
+                if (n != sizeof...(Ts))
+                    throw jsi::JSError(rt, "expected an array of " + std::to_string(sizeof...(Ts)) + " elements (tuple)");
+                return fromJs(rt, value, jsInvoker, std::index_sequence_for<Ts...>{});
+            }
+            else
+            {
+                if (n < Shape::required || (!Shape::hasRest && n > Shape::size))
+                    throw jsi::JSError(rt, "expected an array of " +
+                                               (Shape::hasRest ? "at least " + std::to_string(Shape::required)
+                                                               : std::to_string(Shape::required) + " to " + std::to_string(Shape::size)) +
+                                               " elements (tuple)");
+                models::support::Tuple<Ts...> out;
+                std::size_t i = 0;
+                std::apply([&](auto &...e) { (take(rt, value, n, i, e, jsInvoker), ...); }, static_cast<std::tuple<Ts...> &>(out));
+                return out;
+            }
         }
 
         static jsi::Array toJs(jsi::Runtime &rt, const models::support::Tuple<Ts...> &value,
                                const std::shared_ptr<CallInvoker> &jsInvoker)
         {
-            return toJs(rt, value, jsInvoker, std::index_sequence_for<Ts...>{});
+            if constexpr (Shape::fixed)
+                return toJs(rt, value, jsInvoker, std::index_sequence_for<Ts...>{});
+            else
+            {
+                std::vector<jsi::Value> items;
+                std::size_t keep = 0; // length up to the last element that has a value
+                std::apply([&](const auto &...e) { (put(rt, items, keep, e, jsInvoker), ...); },
+                           static_cast<const std::tuple<Ts...> &>(value));
+                jsi::Array out(rt, keep);
+                for (std::size_t i = 0; i < keep; ++i)
+                    out.setValueAtIndex(rt, i, std::move(items[i]));
+                return out;
+            }
         }
 
     private:
@@ -233,6 +289,64 @@ namespace facebook::react
                                const std::shared_ptr<CallInvoker> &jsInvoker, std::index_sequence<I...>)
         {
             return jsi::Array::createWithElements(rt, bridging::toJs(rt, std::get<I>(value), jsInvoker)...);
+        }
+
+        template <typename T>
+        static void take(jsi::Runtime &rt, const jsi::Array &a, std::size_t n, std::size_t &i, T &e,
+                         const std::shared_ptr<CallInvoker> &jsInvoker)
+        {
+            (void)n;
+            e = bridging::fromJs<T>(rt, a.getValueAtIndex(rt, i++), jsInvoker);
+        }
+        template <typename T>
+        static void take(jsi::Runtime &rt, const jsi::Array &a, std::size_t n, std::size_t &i,
+                         models::support::Opt<T> &e, const std::shared_ptr<CallInvoker> &jsInvoker)
+        {
+            e = std::nullopt;
+            if (i < n)
+            {
+                jsi::Value v = a.getValueAtIndex(rt, i);
+                if (!v.isNull() && !v.isUndefined())
+                    e.emplace(bridging::fromJs<T>(rt, v, jsInvoker));
+            }
+            ++i;
+        }
+        template <typename T>
+        static void take(jsi::Runtime &rt, const jsi::Array &a, std::size_t n, std::size_t &i,
+                         models::support::Rest<T> &e, const std::shared_ptr<CallInvoker> &jsInvoker)
+        {
+            e.clear();
+            for (; i < n; ++i)
+                e.push_back(bridging::fromJs<T>(rt, a.getValueAtIndex(rt, i), jsInvoker));
+        }
+
+        template <typename T>
+        static void put(jsi::Runtime &rt, std::vector<jsi::Value> &items, std::size_t &keep, const T &e,
+                        const std::shared_ptr<CallInvoker> &jsInvoker)
+        {
+            items.emplace_back(bridging::toJs(rt, e, jsInvoker));
+            keep = items.size();
+        }
+        template <typename T>
+        static void put(jsi::Runtime &rt, std::vector<jsi::Value> &items, std::size_t &keep,
+                        const models::support::Opt<T> &e, const std::shared_ptr<CallInvoker> &jsInvoker)
+        {
+            if (e)
+            {
+                items.emplace_back(bridging::toJs(rt, *e, jsInvoker));
+                keep = items.size();
+            }
+            else
+                items.emplace_back(nullptr);
+        }
+        template <typename T>
+        static void put(jsi::Runtime &rt, std::vector<jsi::Value> &items, std::size_t &keep,
+                        const models::support::Rest<T> &e, const std::shared_ptr<CallInvoker> &jsInvoker)
+        {
+            for (const T &x : e)
+                items.emplace_back(bridging::toJs(rt, x, jsInvoker));
+            if (!e.empty())
+                keep = items.size();
         }
     };
 

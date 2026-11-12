@@ -88,6 +88,27 @@ public enum @@TsCodegen {
     public static func stringOrNumber(_ value: Any?, _ parent: String, _ key: String) throws -> Any { try stringOrNumber(value, at(parent, key)) }
     public static func stringOrNumber(_ value: Any?, _ parent: String, _ index: Int) throws -> Any { try stringOrNumber(value, at(parent, index)) }
 
+    // Integer brands: a whole number in range (int64: what a JS number holds exactly).
+    public static func int32(_ value: Any?, _ path: @autoclosure () -> String) throws -> Swift.Int32 {
+        Swift.Int32(try integer(value, -2147483648, 2147483647, path()))
+    }
+    public static func int32(_ value: Any?, _ parent: String, _ key: String) throws -> Swift.Int32 { try int32(value, at(parent, key)) }
+    public static func int32(_ value: Any?, _ parent: String, _ index: Int) throws -> Swift.Int32 { try int32(value, at(parent, index)) }
+    public static func int64(_ value: Any?, _ path: @autoclosure () -> String) throws -> Swift.Int64 {
+        Swift.Int64(try integer(value, -9007199254740991, 9007199254740991, path()))
+    }
+    public static func int64(_ value: Any?, _ parent: String, _ key: String) throws -> Swift.Int64 { try int64(value, at(parent, key)) }
+    public static func int64(_ value: Any?, _ parent: String, _ index: Int) throws -> Swift.Int64 { try int64(value, at(parent, index)) }
+
+    static func integer(_ value: Any?, _ min: Double, _ max: Double, _ path: @autoclosure () -> String) throws -> Double {
+        guard isNumber(value), let n = value as? NSNumber else { throw expected("an integer", value, path()) }
+        let d = n.doubleValue
+        guard d >= min, d <= max, d == d.rounded() else {
+            throw @@TsCodegenError(path: path(), reason: "expected an integer between \(Swift.Int64(min)) and \(Swift.Int64(max)), got \(describe(value))")
+        }
+        return d
+    }
+
     static func expected(_ what: String, _ value: Any?, _ path: String) -> @@TsCodegenError {
         @@TsCodegenError(path: path, reason: "expected \(what), got \(describe(value))")
     }
@@ -123,6 +144,39 @@ public enum @@TsCodegen {
             throw @@TsCodegenError(path: path, reason: "expected an array of \(size) elements (tuple), got \(a.count)")
         }
         return try build(a, path)
+    }
+
+    /// A tuple with optional ([A, B?]) or rest ([A, ...B[]]) elements: `max` -1 means no limit.
+    public static func tuple<T>(_ value: Any?, _ path: String, _ min: Int, _ max: Int, _ build: ([Any], String) throws -> T) throws -> T {
+        guard let a = value as? [Any] else {
+            throw @@TsCodegenError(path: path, reason: "expected an array (tuple), got \(describe(value))")
+        }
+        guard a.count >= min, max < 0 || a.count <= max else {
+            throw @@TsCodegenError(path: path, reason: "expected an array of \(max < 0 ? "at least \(min)" : "\(min) to \(max)") elements (tuple), got \(a.count)")
+        }
+        return try build(a, path)
+    }
+
+    /// The rest of a tuple's array from `from` on; `decode` gets each element with the tuple's path and its index.
+    public static func rest<T>(_ list: [Any], _ from: Int, _ path: String, _ decode: (Any?, String, Int) throws -> T) throws -> [T] {
+        var out: [T] = []
+        if list.count > from {
+            out.reserveCapacity(list.count - from)
+            for i in from..<list.count { out.append(try decode(list[i], path, i)) }
+        }
+        return out
+    }
+
+    /// A tuple's array: trailing empty optional elements (from `required` on) are left off; `rest` continues it.
+    public static func tupleOut(_ items: [Any?], _ required: Int, _ rest: [Any]?) -> NSArray {
+        var end = items.count
+        if rest?.isEmpty ?? true {
+            while end > required && items[end - 1] == nil { end -= 1 }
+        }
+        let out = NSMutableArray(capacity: end + (rest?.count ?? 0))
+        for i in 0..<end { out.add(items[i] ?? NSNull()) }
+        for e in rest ?? [] { out.add(e) }
+        return out
     }
 
     /// The entries of an object; JSON object keys are always strings.

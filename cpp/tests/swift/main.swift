@@ -10,6 +10,8 @@ let roundTrip: [String: (Any) throws -> Any] = [
     "Catalog": { try Catalog.fromJs($0, "Catalog").toJs() },
     "Shape": { try Shape.fromJs($0, "Shape").toJs() },
     "ShapeCircle": { try ShapeCircle.fromJs($0, "ShapeCircle").toJs() },
+    "Spans": { try Spans.fromJs($0, "Spans").toJs() },
+    "Counters": { try Counters.fromJs($0, "Counters").toJs() },
 ]
 
 var failures = 0

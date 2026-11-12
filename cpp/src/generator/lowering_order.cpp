@@ -23,6 +23,7 @@ namespace ts_codegen::lowering
                 completeDeps(a, complete, out);
             return;
         case TypeRef::Kind::Array:
+        case TypeRef::Kind::RestElement: // support::Rest is a std::vector
             completeDeps(t.args[0], false, out);
             return;
         case TypeRef::Kind::Box:
@@ -118,6 +119,7 @@ namespace ts_codegen::lowering
             }
             break;
         case TypeRef::Kind::Array:
+        case TypeRef::Kind::RestElement:
             boxIn(t.args[0], false, cycle);
             return;
         case TypeRef::Kind::Box:

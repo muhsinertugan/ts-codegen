@@ -257,6 +257,41 @@ namespace ts_codegen::lowering
             return out;
         case TsType::Kind::Readonly:
             return literalSet(scoped(t->args[0], c), c, allowEnum);
+        case TsType::Kind::Keyword:
+            if (t->name == "never") // e.g. a key dropped by `as` in a mapped type
+                return out;
+            return std::nullopt;
+        case TsType::Kind::Intersection:
+        {
+            // `string & K` keeps K's string members (the usual guard in template
+            // literals); literal sets intersect.
+            std::optional<std::vector<Literal>> acc;
+            std::optional<Literal::Kind> only;
+            for (const TsTypePtr &m : t->args)
+            {
+                auto [mt, mc] = unwrap(scoped(m, c), c);
+                if (isKeyword(mt, "string") || isKeyword(mt, "number"))
+                {
+                    only = isKeyword(mt, "string") ? Literal::Kind::String : Literal::Kind::Number;
+                    continue;
+                }
+                auto s = literalSet(scoped(m, c), c, allowEnum);
+                if (!s)
+                    return std::nullopt;
+                if (!acc)
+                    acc = *s;
+                else
+                    acc->erase(std::remove_if(acc->begin(), acc->end(), [&](const Literal &l)
+                                              { return std::find(s->begin(), s->end(), l) == s->end(); }),
+                               acc->end());
+            }
+            if (!acc)
+                return std::nullopt; // only `string & number`-like members: not a literal set
+            for (const Literal &l : *acc)
+                if (!only || l.kind == *only)
+                    out.push_back(l);
+            return out;
+        }
         case TsType::Kind::Template:
             return templateSet(t, c);
         case TsType::Kind::Keyof:

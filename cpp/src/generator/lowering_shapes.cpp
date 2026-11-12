@@ -145,8 +145,6 @@ namespace ts_codegen::lowering
 
     Shape Lowerer::mappedShape(const TsTypePtr &t, const Ctx &c)
     {
-        if (t->mappedHasAs)
-            fail("key remapping ('as') in mapped types isn't supported");
         const TsTypePtr keysType = scoped(t->args[0], c);
         std::optional<Shape> source; // homomorphic: { [K in keyof T]: ... } keeps T's optionality
         {
@@ -173,7 +171,25 @@ namespace ts_codegen::lowering
                 for (const ShapeProp &p : source->props)
                     if (p.name == k.text)
                         optional = p.optional;
-            shape.props.push_back({k.text, optional, scopedIn(t->args[1], c.file, b)});
+            // `as X` renames the key (X evaluated with K bound): `never` drops it,
+            // several literals split it. The value and `?` still come from K.
+            std::vector<std::string> names{k.text};
+            if (t->mappedHasAs && t->args.size() > 2)
+            {
+                const auto renamed = literalSet(scopedIn(t->args[2], c.file, b), c, true);
+                if (!renamed)
+                    fail("the 'as' clause of a mapped type must evaluate to string literals for key '" + k.text + "'");
+                names.clear();
+                for (const Literal &n : *renamed)
+                    names.push_back(n.text);
+            }
+            for (const std::string &name : names)
+            {
+                for (const ShapeProp &p : shape.props)
+                    if (p.name == name)
+                        fail("the 'as' clause maps two keys to '" + name + "'");
+                shape.props.push_back({name, optional, scopedIn(t->args[1], c.file, b)});
+            }
         }
         return shape;
     }

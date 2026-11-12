@@ -7,11 +7,24 @@
 //   Tuple<...>  a std::tuple for TS tuples ([number, number]); a distinct type
 //               so it can get its own JSON / JSI conversions (RN's
 //               Bridging<std::tuple> can only convert to JS, not from it).
+//   Opt<T>      a tuple element that may be missing at the end (`[A, B?]`):
+//               a std::optional, omitted from the array when empty.
+//   Rest<T>     the rest of a tuple (`[A, ...B[]]`): a std::vector whose
+//               elements continue the array.
+//   Int32, Int64  integer brands of number (`number & { __brand: "int32" }`):
+//               an integer that converts to and from std::int32_t / int64_t;
+//               its own type so JSON / JSI reject 1.5 or 2^40 instead of
+//               truncating them, as plain int conversions would.
 // ===========================================================================
 #include <cstddef>
+#include <cstdint>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <tuple>
+#include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace models::support
 {
@@ -53,6 +66,100 @@ namespace models::support
     {
         return !(a == b);
     }
+
+    template <typename I>
+    class Int
+    {
+    public:
+        using value_type = I;
+        // The range a JS number holds exactly: int64 is limited to +-(2^53 - 1).
+        static constexpr double min = std::is_same_v<I, std::int64_t> ? -9007199254740991.0 : double(std::numeric_limits<I>::min());
+        static constexpr double max = std::is_same_v<I, std::int64_t> ? 9007199254740991.0 : double(std::numeric_limits<I>::max());
+
+        constexpr Int(I value = 0) noexcept : value_(value) {}
+        constexpr operator I() const noexcept { return value_; }
+        constexpr I value() const noexcept { return value_; }
+
+        Int &operator+=(I x) noexcept { value_ += x; return *this; }
+        Int &operator-=(I x) noexcept { value_ -= x; return *this; }
+        Int &operator++() noexcept { ++value_; return *this; }
+        Int &operator--() noexcept { --value_; return *this; }
+
+        // Whether a JS number is an integer this type holds.
+        static bool fits(double d) noexcept { return d >= min && d <= max && d == static_cast<double>(static_cast<I>(d)); }
+
+    private:
+        I value_;
+    };
+
+    using Int32 = Int<std::int32_t>;
+    using Int64 = Int<std::int64_t>;
+
+    template <typename T>
+    struct Opt : std::optional<T>
+    {
+        using std::optional<T>::optional;
+        Opt() = default;
+    };
+
+    template <typename T>
+    bool operator==(const Opt<T> &a, const Opt<T> &b)
+    {
+        return static_cast<const std::optional<T> &>(a) == static_cast<const std::optional<T> &>(b);
+    }
+
+    template <typename T>
+    bool operator!=(const Opt<T> &a, const Opt<T> &b)
+    {
+        return !(a == b);
+    }
+
+    template <typename T>
+    struct Rest : std::vector<T>
+    {
+        using std::vector<T>::vector;
+        Rest() = default;
+        Rest(std::vector<T> v) : std::vector<T>(std::move(v)) {}
+    };
+
+    template <typename T>
+    bool operator==(const Rest<T> &a, const Rest<T> &b)
+    {
+        return static_cast<const std::vector<T> &>(a) == static_cast<const std::vector<T> &>(b);
+    }
+
+    template <typename T>
+    bool operator!=(const Rest<T> &a, const Rest<T> &b)
+    {
+        return !(a == b);
+    }
+
+    template <typename T>
+    struct IsOpt : std::false_type
+    {
+    };
+    template <typename T>
+    struct IsOpt<Opt<T>> : std::true_type
+    {
+    };
+    template <typename T>
+    struct IsRest : std::false_type
+    {
+    };
+    template <typename T>
+    struct IsRest<Rest<T>> : std::true_type
+    {
+    };
+
+    // Length bounds of a tuple's array: required elements, and whether it has a rest.
+    template <typename... Ts>
+    struct TupleShape
+    {
+        static constexpr std::size_t size = sizeof...(Ts);
+        static constexpr std::size_t required = (std::size_t(0) + ... + std::size_t(!IsOpt<Ts>::value && !IsRest<Ts>::value));
+        static constexpr bool hasRest = (false || ... || IsRest<Ts>::value);
+        static constexpr bool fixed = required == size;
+    };
 
     template <typename... Ts>
     struct Tuple : std::tuple<Ts...>

@@ -383,10 +383,11 @@ namespace ts_codegen::ts::parsing
             m.name = expectIdent();
             ++pos_; // in
             TsTypePtr keys = type();
+            TsTypePtr remap;
             if (acceptIdent("as"))
             {
                 m.mappedHasAs = true;
-                (void)type();
+                remap = type();
             }
             expectPunct("]");
             if (acceptPunct("-"))
@@ -401,6 +402,8 @@ namespace ts_codegen::ts::parsing
             }
             expectPunct(":");
             m.args = {keys, type()};
+            if (remap)
+                m.args.push_back(remap);
             acceptPunct(";");
             acceptPunct(",");
             expectPunct("}");
