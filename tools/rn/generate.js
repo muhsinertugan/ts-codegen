@@ -291,7 +291,7 @@ function checkDrift(tools, root = appRoot) {
 }
 
 // ---------------------------------------------------------------------------
-// Source checksums (Phase 6). ts-codegen stamps every file it generates from
+// Source checksums. ts-codegen stamps every file it generates from
 // TypeScript with
 //   // ts-codegen-sources: fnv1a64=<hash> <source>|<import>|...
 // (see cpp/include/generator/source_stamp.hpp). Re-hashing the listed sources

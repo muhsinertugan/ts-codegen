@@ -4,7 +4,7 @@
 // Turns `ModelSchema[]` into a header of enums, aliases and structs, each
 // with nlohmann::json to_json/from_json (keyed on the TS wire format) and a
 // memberwise operator==, so a generated header is JSON-serializable the
-// moment it's produced. Phase E: types are recursive TypeRefs; unions get
+// moment it's produced. Types are recursive TypeRefs; unions get
 // generated std::variant serializers, literal-typed fields become
 // `static constexpr` constants, generic interfaces become class templates.
 // ===========================================================================

@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase F — ts-codegen for Android. In android/app/build.gradle, after the
+// Ts-codegen for Android. In android/app/build.gradle, after the
 // com.android.application plugin (node finds the installed ts-codegen
 // package, like React Native's own Gradle setup does):
 //

@@ -7,7 +7,7 @@ namespace ts_codegen::lowering
 {
 
 
-    // --- TurboModule specs (Phase F) ----------------------------------
+    // --- TurboModule specs --------------------------------------------
 
     bool Lowerer::extendsTurboModule(const TsDecl &d)
     {

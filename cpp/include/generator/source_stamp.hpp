@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase 6 — source checksums. Every file generated from a TypeScript source
+// Source checksums. Every file generated from a TypeScript source
 // carries one extra comment line right after its "AUTO-GENERATED from" line:
 //
 //   // ts-codegen-sources: fnv1a64=<16 hex digits> <source>|<import>|...

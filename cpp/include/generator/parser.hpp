@@ -1,9 +1,8 @@
 #pragma once
 // ===========================================================================
 // TypeScript model parser (hand-written; no TypeScript compiler API).
-// Phase 3 started it as a regex extractor for a flat subset; Phase E replaced
-// that with a tokenizer + recursive-descent parser for TS type syntax and a
-// lowering pass that evaluates it (utility types, unions, literals, generics,
+// A tokenizer + recursive-descent parser for TS type syntax and a lowering
+// pass that evaluates it (utility types, unions, literals, generics,
 // keyof/typeof, intersections, imports) into `ModelSchema[]`.
 // ===========================================================================
 #include <functional>

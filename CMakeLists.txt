@@ -1,6 +1,5 @@
 # ---------------------------------------------------------------------------
-# Typed Native Data Models Framework (C++)
-# Phase 1 — C++ Learning & Environment Setup (The Foundation)
+# ts-codegen: TypeScript types -> C++ (JSON, JSI), TurboModule bases, Kotlin, Swift
 #
 # A single, isolated CMake project that mimics the C++17 surface used by the
 # React Native New Architecture (TurboModules / JSI) so model code compiles
@@ -10,7 +9,7 @@ cmake_minimum_required(VERSION 3.20)
 
 project(ts_codegen
         VERSION 0.1.0
-        DESCRIPTION "TypeScript -> C++17 data-model foundation"
+        DESCRIPTION "TypeScript types -> C++, JSI, TurboModule, Kotlin and Swift code"
         LANGUAGES CXX)
 
 # --- Modern C++ baseline (matches React Native NDK/iOS expectations) --------
@@ -49,13 +48,13 @@ endif()
 option(TS_CODEGEN_ONLY "Build only the code generator" OFF)
 
 if(NOT TS_CODEGEN_ONLY)
-# --- Foundation library (the C++17 learning surface) ------------------------
+# --- foundation: what code using the generated models links (headers, JSON) --
 add_library(foundation INTERFACE)
 target_include_directories(foundation INTERFACE
   "${CMAKE_CURRENT_SOURCE_DIR}/cpp/include")
 target_compile_features(foundation INTERFACE cxx_std_17)
 
-# --- JSON library (Phase 4): nlohmann::json does the parsing/serialization --
+# --- JSON library: nlohmann::json does the parsing/serialization --
 # Header-only; fetched at configure time like googletest, so the project
 # still builds in isolation. Every model header uses it via #include
 # <nlohmann/json.hpp>, so it hangs off `foundation` itself.

@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase D/E — JSI bridging emitter implementation.
+// JSI bridging emitter implementation.
 // Mirrors emitter.cpp's to_json/from_json, retargeted from nlohmann::json to
 // jsi::Value, with the same wire rules:
 //   - enums send their TS wire value; an unknown one is a JS error

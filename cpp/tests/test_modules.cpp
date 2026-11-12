@@ -12,7 +12,7 @@
 using namespace ts_codegen;
 using namespace test_support;
 
-// --- TurboModule specs (Phase F) ---------------------------------------------------
+// --- TurboModule specs -------------------------------------------------------------
 // The generated C++ bases are compiled against RN's real codegen output by
 // rn-spike/compile-check and run on device by the spike app.
 

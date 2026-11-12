@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase F — TurboModule emitter.
+// TurboModule emitter.
 // From one typed spec (`export interface Spec extends TurboModule` whose
 // methods use the model types), generates everything else a C++ TurboModule
 // needs, so the TS types stay the single source of truth:

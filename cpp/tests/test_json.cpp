@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase 4 — integrated tests for JSON serialization.
+// Integrated tests for JSON serialization.
 // Verifies (1) enum wire values match the TS string-enum literals, (2) every
 // gold-standard model's generated to_json/from_json round-trips a literal
 // JSON payload (the "TS -> C++ -> TS" contract) without loss of precision or

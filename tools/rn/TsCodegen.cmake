@@ -1,5 +1,5 @@
 # ===========================================================================
-# Phase F — ts-codegen for the Android native build. In the app's
+# Ts-codegen for the Android native build. In the app's
 # android/app/src/main/jni/CMakeLists.txt, after including RN's
 # ReactNative-application.cmake:
 #

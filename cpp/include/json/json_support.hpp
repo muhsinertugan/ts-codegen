@@ -12,7 +12,6 @@
 //   support::Tuple<Ts...>     a fixed-length JSON array
 // As serializers (not per-field helpers), they work at any nesting depth:
 // Record<Enum, V>[], (T | null)[], [number, number][], ...
-// (Phase E: replaces record_support.hpp.)
 // ===========================================================================
 #include <cmath>
 #include <cstddef>

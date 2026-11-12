@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase E — the wide TypeScript surface, end to end through JSON.
+// The wide TypeScript surface, end to end through JSON.
 // cpp/tests/fixtures/ts-features.ts is generated at build time like the real
 // models; each test parses a TS-shaped JSON payload into the generated C++
 // types, checks the typed values, and writes it back unchanged (TS -> C++ ->

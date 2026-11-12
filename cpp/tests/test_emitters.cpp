@@ -104,7 +104,7 @@ TEST(Generator, TemplatesAndRecursionCompileOrderly)
     EXPECT_TRUE(has(out, "std::optional<support::Box<Tree>> parent;"));
 }
 
-// --- Bridging emitter (Phase D) ---------------------------------------------
+// --- Bridging emitter -------------------------------------------------------
 // Compiled for real against React Native's headers by the bridging_check_rn_*
 // targets (cpp/tests/CMakeLists.txt); these pin down the wire rules.
 

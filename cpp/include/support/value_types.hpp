@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase E — small value types the generated models use (no JSON, no RN):
+// Small value types the generated models use (no JSON, no RN):
 //   Box<T>      a heap-allocated T with value semantics (copying a Box copies
 //               the T). Breaks recursive by-value cycles that C++ can't lay
 //               out, e.g. `interface Node { parent?: Node }`.

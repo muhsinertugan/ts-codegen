@@ -1,5 +1,5 @@
 # ===========================================================================
-# Phase F — ts-codegen for iOS (CocoaPods). In ios/Podfile:
+# Ts-codegen for iOS (CocoaPods). In ios/Podfile:
 #
 #   require Pod::Executable.execute_command('node', ['-p',
 #     'require.resolve("ts-codegen/tools/rn/ts_codegen.rb", {paths: [process.argv[1]]})',

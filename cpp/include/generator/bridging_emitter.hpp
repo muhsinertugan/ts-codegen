@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase D — JSI bridging emitter.
+// JSI bridging emitter.
 // For the same `ModelSchema[]` the model header was generated from, emits
 // `<model>.bridging.hpp`: a `facebook::react::Bridging<models::X>`
 // specialization per enum and struct (partial specializations for generic

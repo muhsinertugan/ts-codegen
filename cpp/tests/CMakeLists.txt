@@ -53,7 +53,7 @@ if(NOT CMAKE_CROSSCOMPILING)
 endif()
 
 # ---------------------------------------------------------------------------
-# Phase D — compile-only check of the generated <model>.bridging.hpp files
+# Compile-only check of the generated <model>.bridging.hpp files
 # against React Native's real headers (jsi + react/bridging), for each pinned
 # RN version. Bridging<T> specializations are ordinary (non-template)
 # functions, so merely including the headers type-checks every conversion

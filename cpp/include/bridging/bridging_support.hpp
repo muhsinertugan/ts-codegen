@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase D/E — runtime support for the generated <model>.bridging.hpp files.
+// Runtime support for the generated <model>.bridging.hpp files.
 // The JSI-side twin of json/json_support.hpp: what to_json/from_json do
 // against nlohmann::json, Bridging<T> does against jsi::Value, so a C++
 // TurboModule method can take/return models::X directly and RN's own

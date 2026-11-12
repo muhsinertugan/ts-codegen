@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase 6 — model watcher. `ts-codegen <app root> --watch` (or `npm run
+// Model watcher. `ts-codegen <app root> --watch` (or `npm run
 // ts-codegen:watch` in an app) keeps the generated C++/Kotlin/Swift/TS in
 // sync while you edit:
 //

@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase E — lowering: TypeScript declarations (ts_ast.hpp) -> C++ schemas.
+// Lowering: TypeScript declarations (ts_ast.hpp) -> C++ schemas.
 // Evaluates the type-level TS (utility types, unions, literals, generics,
 // keyof/typeof, intersections, cross-file imports) into ModelSchema/TypeRef,
 // and orders each file's schemas so the emitters can print them top-down.

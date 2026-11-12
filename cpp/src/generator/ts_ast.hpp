@@ -1,6 +1,6 @@
 #pragma once
 // ===========================================================================
-// Phase E — internal TypeScript front end: tokens, a type-level AST, and the
+// Internal TypeScript front end: tokens, a type-level AST, and the
 // declarations of one .ts file. Hand-written (no TypeScript compiler API):
 // a tokenizer plus a recursive-descent parser for the *type* syntax of TS —
 // values (function bodies, initializers) are skipped, except `as const`

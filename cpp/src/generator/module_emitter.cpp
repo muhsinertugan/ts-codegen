@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase F — TurboModule emitter implementation. See module_emitter.hpp.
+// TurboModule emitter implementation. See module_emitter.hpp.
 // ===========================================================================
 #include "generator/module_emitter.hpp"
 

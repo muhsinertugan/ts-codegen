@@ -1,7 +1,7 @@
 #pragma once
 // ===========================================================================
 // Internal to the TypeScript parser (ts_parser*.cpp); see ts_ast.hpp for the API.
-// Phase E — TypeScript tokenizer + recursive-descent parser for type syntax.
+// TypeScript tokenizer + recursive-descent parser for type syntax.
 // Anything that isn't a type declaration (functions, classes, plain values)
 // is skipped as a balanced token run; declarations it can't parse are
 // reported with their line, never half-parsed.

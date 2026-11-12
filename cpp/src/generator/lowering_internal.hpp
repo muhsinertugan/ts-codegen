@@ -335,7 +335,7 @@ namespace ts_codegen::lowering
         // Run once everything is lowered: every alternative's schema exists now.
         void checkVariants();
 
-        // --- TurboModule specs (Phase F) ----------------------------------
+        // --- TurboModule specs --------------------------------------------
 
         static bool extendsTurboModule(const TsDecl &d);
 

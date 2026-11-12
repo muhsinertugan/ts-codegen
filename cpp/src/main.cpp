@@ -1,13 +1,13 @@
 // ===========================================================================
-// Phase 3 — generator CLI. Parses TS model files and writes C++ headers:
-// <model>.hpp (structs/enums + JSON) and, since Phase D, <model>.bridging.hpp
-// (React Native JSI Bridging<T> for the same types).
+// The ts-codegen command. Parses TS model files and writes C++ headers:
+// <model>.hpp (structs/enums + JSON) and <model>.bridging.hpp (React Native
+// JSI Bridging<T> for the same types).
 //
 //   ./ts-codegen                          # regenerate every model in ts/src/models
 //   ./ts-codegen --out DIR a.ts b.ts      # custom inputs / output directory
 //   ./ts-codegen --help                   # every option (kUsage below)
 //
-// TurboModule specs (Phase F) and Kotlin / Swift output (platform
+// TurboModule specs and Kotlin / Swift output (platform
 // TurboModules) are driven by the --rn-* / --kotlin-* / --swift-* options.
 //
 // The build runs this automatically into build/generated/models/ (the only

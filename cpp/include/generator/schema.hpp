@@ -2,7 +2,7 @@
 // ===========================================================================
 // Schema types shared by the parser and the emitters.
 //
-// Phase E: a field's type is a recursive `TypeRef` (not a flat name + flags),
+// A field's type is a recursive `TypeRef` (not a flat name + flags),
 // so anything TypeScript can nest — `Record<string, Item[]>[]`,
 // `(A | B)[]`, `[number, number][]`, `Page<Product>` — has an exact C++
 // counterpart. The parser lowers every TS construct it understands (utility
@@ -113,7 +113,7 @@ namespace ts_codegen
         std::string origin; // where a synthesized type came from, e.g. "Partial<User>"
     };
 
-    // --- TurboModule specs (Phase F) -------------------------------------------
+    // --- TurboModule specs -----------------------------------------------------
     // A typed spec file (`export interface Spec extends TurboModule { ... }`)
     // whose methods use the model types directly. The generator derives from
     // it the loose spec React Native's codegen can read, a typed TS wrapper,
