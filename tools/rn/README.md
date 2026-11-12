@@ -1,10 +1,10 @@
-# typed-native: TypeScript-typed TurboModules for a React Native app (0.80+)
+# ts-codegen for React Native (0.80+)
 
-You write the types once, in TypeScript. Native code then receives and returns
-real types generated from them: C++ structs for C++ TurboModules, and Kotlin
-data classes and Swift structs for platform TurboModules
-([below](#kotlin-and-swift-platform-turbomodules)). There is no `ReadableMap`,
-`NSDictionary` or parse step to write by hand.
+You write your types and TurboModule specs once, in TypeScript. Native code
+then receives and returns real types generated from them: C++ structs for C++
+TurboModules, and Kotlin data classes and Swift structs for TurboModules
+written in Kotlin and Swift. There is no `ReadableMap`, `NSDictionary` or
+parse step to write by hand.
 
 ```
 src/native-models/*.ts      your data models (interfaces, unions, enums, generics, ...)
@@ -12,17 +12,116 @@ typed-specs/Native<X>.ts    your TurboModule specs, typed with those models
 native/modules/<X>Module.*  your C++ module: class <X>Module : public Native<X>Typed
 ```
 
-Everything else is generated on every build:
+Everything else is generated, on every Android and iOS build:
 
 | Generated | Used by |
 |---|---|
 | `native/generated/models/<model>.hpp`, `.bridging.hpp` | C++: structs, enums, JSON, and `Bridging<T>` |
-| `native/generated/modules/Native<X>.typed.h` | C++: the base class, with typed pure virtual methods |
-| `native/generated/modules/Native<X>Provider.mm`, `typed_modules.h` | iOS and Android module registration |
+| `native/generated/modules/Native<X>.typed.h` | C++: the module's base class, with typed pure virtual methods |
+| `native/generated/modules/Native<X>Provider.mm`, `ts_codegen_modules.h` | Registering the C++ modules on iOS and Android |
 | `<codegenConfig.jsSrcsDir>/Native<X>.ts` | React Native's own codegen (a loose spec) |
-| `src/turbo/<X>.ts` | app code: `import X from './src/turbo/X'` gives the typed module |
+| `src/turbo/<X>.ts` | App code: `import X from './src/turbo/X'` gives the typed module |
+| `native/generated/{kotlin,swift}/` | Kotlin and Swift models and adapters, when turned on |
 
-## Typed spec
+## Contents
+- [Setup](#setup-once-per-app)
+- [Typed specs and C++ modules](#typed-specs-and-c-modules)
+- [Kotlin and Swift modules](#kotlin-and-swift-modules)
+- [Watching and sync checks](#watching-and-sync-checks)
+- [Libraries and CI](#libraries-and-ci)
+- [Pitfalls](#pitfalls)
+- [Files in this folder](#files-in-this-folder)
+
+## Setup (once per app)
+
+**Install.** Add the ts-codegen repository to the app as a dev dependency.
+This is the only place its location appears: every hook below finds it
+through node, the way React Native's own Gradle and Podfile setup finds
+`react-native`.
+
+```sh
+npm install --save-dev file:<path to the ts-codegen repo>
+npx ts-codegen .           # generate once by hand (builds the generator the first time)
+```
+
+`npm install` links the folder rather than copying it, so changes to the
+generator apply on the next build. The first run builds the C++ generator with
+CMake into the repository's `build/` folder; later runs reuse it and rebuild
+only when its sources change.
+
+**`package.json`.** `codegenConfig` as for any React Native spec. Optionally,
+a `tsCodegen` section; every key has a default:
+
+```jsonc
+"tsCodegen": {
+  "models": "src/native-models",     // TS model files
+  "specs": "typed-specs",            // typed TurboModule specs
+  "wrappers": "src/turbo",           // typed TS modules for app code
+  "native": "native/generated",      // generated C++ / Objective-C++
+  "copy": [{ "from": "../shared/models", "files": ["catalog.ts"], "to": "src/native-models/external" }],
+  "kotlin": { "package": "com.example.app.models" },   // Kotlin output (see below)
+  "swift": { "prefix": "" },                           // Swift output (see below)
+  "platformModules": { "NativeLobby": "LobbyModule" }  // specs implemented in Kotlin/Swift
+}
+```
+
+`copy` brings model files kept outside the app (in a shared package, say)
+into it before generating.
+
+**Android**
+- `android/app/build.gradle`, after the `com.android.application` plugin:
+
+  ```groovy
+  apply from: new File(["node", "--print",
+      "require.resolve('ts-codegen/tools/rn/ts-codegen.gradle')"].execute(null, rootDir).text.trim())
+  ```
+
+  This runs the generator before React Native's codegen and `preBuild`, adds
+  the generated Kotlin to the app's sources, and passes this folder to the
+  app's CMake as `TS_CODEGEN_DIR`.
+- `android/app/src/main/jni/CMakeLists.txt`, after React Native's application
+  CMake:
+
+  ```cmake
+  include(${TS_CODEGEN_DIR}/TsCodegen.cmake)
+  ts_codegen_setup(${CMAKE_PROJECT_NAME} <app root>)
+  ```
+- `OnLoad.cpp`: add `#include "ts_codegen_modules.h"`, and in
+  `cxxModuleProvider`:
+
+  ```cpp
+  if (auto module = tsCodegenModuleProvider(name, jsInvoker)) {
+    return module;
+  }
+  ```
+
+**iOS**, in the `Podfile`:
+
+```ruby
+require Pod::Executable.execute_command('node', ['-p',
+  'require.resolve("ts-codegen/tools/rn/ts_codegen.rb", {paths: [process.argv[1]]})',
+  __dir__]).strip
+
+ts_codegen_generate!(File.join(__dir__, '..'))     # before use_react_native!
+
+# in post_install, after react_native_post_install:
+ts_codegen_configure!(File.join(__dir__, '..'), '<App target>')
+```
+
+`ts_codegen_generate!` runs the generator so React Native's codegen (run by
+`pod install`) sees the loose specs. `ts_codegen_configure!` adds the app's
+modules and the generated providers (and Swift, if on) to the app target, puts
+the generated headers on the header search path, and adds an Xcode build phase
+that regenerates on every build. That build phase finds the generator through
+node too, so the committed `project.pbxproj` holds no machine-specific path.
+
+After this, models and specs regenerate on every build. As with any React
+Native spec, a new method or a changed method signature needs `pod install`;
+a changed model doesn't.
+
+## Typed specs and C++ modules
+
+A typed spec is a normal TurboModule spec that uses your model types:
 
 ```ts
 // typed-specs/NativeTypeConf.ts
@@ -37,9 +136,11 @@ export interface Spec extends TurboModule {
 }
 ```
 
-This generates the following C++ base class, which the compiler checks against your implementation:
+It generates this base class, and your module derives from it. The compiler
+reports a missing method or a wrong type:
 
 ```cpp
+// native/generated/modules/NativeTypeConf.typed.h (excerpt)
 class NativeTypeConfTyped : public NativeTypeConfCxxSpec<NativeTypeConfTyped> {
   virtual void startWithConf(jsi::Runtime &rt, models::TypeConfOptions options,
       AsyncCallback<models::LoginEvent> onLogin, AsyncCallback<> onLogout,
@@ -47,131 +148,87 @@ class NativeTypeConfTyped : public NativeTypeConfCxxSpec<NativeTypeConfTyped> {
   virtual AsyncPromise<models::Session> fetchSession(jsi::Runtime &rt, std::string userId) = 0;
   virtual std::optional<models::TypeConfOptions> currentConfig(jsi::Runtime &rt) = 0;
 };
+
+// native/modules/TypeConfModule.h (yours)
+class TypeConfModule : public NativeTypeConfTyped {
+public:
+  using NativeTypeConfTyped::NativeTypeConfTyped;
+  // the three methods, on models:: types
+};
 ```
 
 What a method in a typed spec can use:
 
-- **Parameters and results:** any model type, as long as its values are always the same kind of JS value (string, number, boolean, or object/array). React Native's spec can't carry a union like `string | number`, so wrap it in an object.
-- **Callbacks:** `(a: A, ...) => void` becomes `AsyncCallback<A, ...>`, which can be called from any thread.
+- **Parameters and results:** any model type, as long as its values are always
+  the same kind of JS value (string, number, boolean, or object/array). React
+  Native's spec can't carry a union like `string | number`, so wrap it in an
+  object.
+- **Callbacks:** `(a: A, ...) => void` becomes `AsyncCallback<A, ...>`, which
+  can be called from any thread.
 - **Promises:** `Promise<T>` becomes `AsyncPromise<T>`.
 - **Optional values:** `x?: T` and `T | null` become `std::optional`.
 
-## Setup (once per app)
+From the same spec, the generator writes the loose spec React Native's codegen
+reads (`specs/NativeTypeConf.ts`, typed with `Object` where yours has a model)
+and the typed module app code imports (`src/turbo/TypeConf.ts`, typed with
+your models).
 
-**Install**: add this repo to the app as a dev dependency. This is the only place its location appears; every hook below finds it through node, the way React Native's own Gradle and Podfile setup finds `react-native`:
+### Keeping an existing method as it is: `@passthrough`
 
-```sh
-npm install --save-dev file:<path to this repo>    # e.g. file:../performance
-npx typed-native .                                 # run the generator by hand
+When you migrate a module, some existing methods may need to keep React
+Native's own native signature (`ReadableMap`, or `JS::NativeX::Foo &` on iOS)
+along with the code that uses it. Tag them:
+
+```ts
+/** @passthrough */
+start(options: StartOptions, onDone: (summary: string) => void): void;
 ```
 
-`npm install` links the folder, so edits to the generator take effect on the next build. The first run builds `codegen_cli` with CMake into the repo's `build/`.
+The method and the types it uses are copied into the loose spec as React
+Native types, so React Native generates what it would have from a
+hand-written spec, and you implement it on React Native's types as before.
+Only types React Native's codegen accepts can be used there; anything else
+(`Record`, tuples, `Omit`, a mixed union, ...) is reported at generation time,
+with the parameter's name.
 
-**`package.json`**: `codegenConfig` as usual. You can optionally add `"typedNative": { models, specs, wrappers, native, copy }`. The defaults are shown above.
+## Kotlin and Swift modules
 
-**Android**
-- In `android/app/build.gradle`, after the `com.android.application` plugin:
-
-  ```groovy
-  apply from: new File(["node", "--print",
-      "require.resolve('typed-native/tools/rn/typed-native.gradle')"].execute(null, rootDir).text.trim())
-  ```
-- In `android/app/src/main/jni/CMakeLists.txt`, after RN's application cmake (the Gradle script passes `TYPED_NATIVE_DIR`):
-
-  ```cmake
-  include(${TYPED_NATIVE_DIR}/TypedNative.cmake)
-  typed_native_setup(${CMAKE_PROJECT_NAME} <app root>)
-  ```
-- In `OnLoad.cpp`, add `#include "typed_modules.h"`. Then in `cxxModuleProvider`, add `if (auto m = typedNativeModuleProvider(name, jsInvoker)) return m;`.
-
-**iOS**: in the `Podfile`:
-
-```ruby
-require Pod::Executable.execute_command('node', ['-p',
-  'require.resolve("typed-native/tools/rn/typed_native.rb", {paths: [process.argv[1]]})',
-  __dir__]).strip
-typed_native_generate!(File.join(__dir__, '..'))     # before use_react_native!
-# in post_install, after react_native_post_install:
-typed_native_configure!(File.join(__dir__, '..'), '<App target>')
-```
-
-The Xcode build phase that `typed_native_configure!` adds also finds the generator through node, so the committed `project.pbxproj` holds no machine-specific path.
-
-After that, models and specs regenerate on every build. You need to rerun `pod install` after adding or changing a spec, which React Native requires for any spec anyway. To run the generator by hand: `npx typed-native <app root>`.
-
-## Watching and sync checks
-
-Builds regenerate on their own. Between builds, two commands keep the
-generated code and the TypeScript in step:
-
-```sh
-npx typed-native . --watch    # regenerate on every save
-npx typed-native . --verify   # is anything out of sync? (exit 1 if so)
-```
-
-- **`--watch`** (chokidar) watches the models, the typed specs, the files
-  `typedNative.copy` brings in, `package.json`, and the generator's own
-  sources. On a change it regenerates and logs which file changed and how
-  long it took (about 0.2 s from save to updated header in the spike app).
-  A TypeScript error is printed, and the watcher keeps running until the
-  next save. On start, it regenerates only if `--verify` finds something
-  out of sync.
-- **Source checksums.** Every file generated from a TypeScript file carries
-  a line under its banner:
-
-  ```cpp
-  // AUTO-GENERATED from src/native-models/lobby.ts - do not edit by hand; regenerate instead.
-  // typed-native-sources: fnv1a64=9e93fbc13bb25b8d src/native-models/lobby.ts
-  ```
-
-  The hash (FNV-1a 64, a change detector, not a security check) covers the
-  file's TypeScript source and everything it imports, transitively.
-- **`--verify`** re-hashes those sources and lists every generated file
-  whose TypeScript changed or was deleted since it was generated. It reads
-  files only: no CMake, no `codegen_cli`, well under a second. Use it in a
-  pre-commit hook or at the start of a CI job.
-
-`--verify` is fast but narrow. It doesn't notice a new model file that was
-never generated, or a generated file edited by hand. `--check` (below)
-catches those by regenerating everything into a copy.
-
-## Kotlin and Swift (platform TurboModules)
-
-Some modules are written in Kotlin and Swift rather than C++. For example, a
-module may extend React Native's `Native<X>Spec` and also implement other
-interfaces. For these modules, list the spec under `platformModules`, and
-turn on the Kotlin and Swift outputs:
+Some modules are written in Kotlin and Swift rather than C++, for example a
+module that extends React Native's `Native<X>Spec` and also implements other
+interfaces. List those specs under `platformModules`, and turn on the Kotlin
+and Swift output:
 
 ```jsonc
-"typedNative": {
-  "kotlin": { "package": "com.example.typed" },   // out: "native/generated/kotlin"
-  "swift": {},                                    // prefix: "", out: "native/generated/swift"
-  "platformModules": { "NativeLobby": "LobbyModule" }  // spec -> the ObjC class registered for it
+"tsCodegen": {
+  "kotlin": { "package": "com.example.app.models" },   // out: "native/generated/kotlin"
+  "swift": {},                                         // prefix: "", out: "native/generated/swift"
+  "platformModules": { "NativeLobby": "LobbyModule" }  // spec -> the module class registered for it
 }
 ```
 
-The typed spec is written exactly like one for a C++ module. In place of a C++
-base class, each platform module gets:
+The spec is written exactly like one for a C++ module. In place of a C++ base
+class, each platform module gets:
 
 | Generated | What it is |
 |---|---|
-| `<kotlin.out>/<Model>.kt`, `<swift.out>/<Model>.swift` | The models, for every model file (not only the ones a module uses) |
-| `<kotlin.out>/NativeX` + `Typed.kt` | `interface NativeXTyped` with the typed methods, and one `<method>FromJs` helper per method |
-| `<swift.out>/NativeX` + `Typed.swift` | `protocol NativeXTyped`, and `@objc class NativeXTypedBridge` that converts React Native's values |
-| `TypedNative.kt`, `TypedNativeRN.kt`, `TypedNative.swift` | A small runtime: readers, `Tuple2`…, `Box`, `JSONValue`, `TypedPromise` |
+| `<kotlin.out>/<Model>.kt`, `<swift.out>/<Model>.swift` | The models, for every model file |
+| `<kotlin.out>/NativeXTyped.kt` | `interface NativeXTyped` with the typed methods, and one `<method>FromJs` helper per method |
+| `<swift.out>/NativeXTyped.swift` | `protocol NativeXTyped`, and `@objc class NativeXTypedBridge`, which converts React Native's values |
+| `TsCodegen.kt`, `TsCodegenRN.kt`, `TsCodegen.swift` | A small runtime: readers, `Tuple2`…, `Box`, `JSONValue`, `TypedPromise`, `TsCodegenException` / `TsCodegenError` |
 
-Gradle adds the Kotlin directory to the app's sources. CocoaPods adds the Swift
-files to the app target. React Native's own codegen still generates
-`NativeXSpec` from the loose spec, as usual.
+Gradle adds the Kotlin folder to the app's sources and CocoaPods adds the
+Swift files to the app target. React Native's own codegen still generates
+`NativeXSpec` from the loose spec, and `ts-codegen` registers the module class
+under `codegenConfig.ios.modulesProvider`.
 
 ### Android: one line per method
 
 The module keeps extending React Native's spec and also implements the
 generated interface. Each React Native override forwards to its helper, and
-the real code is written against typed values:
+your code works on typed values:
 
 ```kotlin
-class LobbyModule(ctx: ReactApplicationContext) : NativeLobbySpec(ctx), NativeLobbyTyped, OtherListener {
+class LobbyModule(ctx: ReactApplicationContext) : NativeLobbySpec(ctx), NativeLobbyTyped {
     // React Native's entry points: one generated helper each
     override fun updatePreferences(patch: ReadableMap?, onDone: Callback?) = updatePreferencesFromJs(patch, onDone)
     override fun fetchStakes(sort: String?, promise: Promise) = fetchStakesFromJs(sort, promise)
@@ -184,16 +241,15 @@ class LobbyModule(ctx: ReactApplicationContext) : NativeLobbySpec(ctx), NativeLo
 }
 ```
 
-Some typed methods have only primitive parameters (or none) and don't take a
-promise. Such a method would have the same JVM signature as React Native's
-override, so its typed version is named `<method>Typed` (`currentPreferencesTyped`
-above). The compiler reports any method that is missing or mistyped.
+A typed method with only primitive parameters (or none) and no promise would
+have the same JVM signature as React Native's override, so its typed version
+is named `<method>Typed` (`currentPreferencesTyped` above).
 
-### iOS: a Swift class and a one-line Objective-C++ forward
+### iOS: a Swift class behind a one-line Objective-C++ forward
 
 React Native's iOS protocol is Objective-C, so the module class stays
 Objective-C++ (`.mm`). Each method forwards to the generated Swift bridge, and
-the implementation is a Swift class that conforms to the generated protocol:
+your implementation is a Swift class that conforms to the generated protocol:
 
 ```objc
 #import <AppSpecs/AppSpecs.h>
@@ -230,10 +286,7 @@ public final class LobbyModuleImpl: NSObject, NativeLobbyTyped {
 }
 ```
 
-`generate.js` registers the module class (the value in `platformModules`) under
-`codegenConfig.ios.modulesProvider`.
-
-### How TypeScript maps
+### How TypeScript maps to Kotlin and Swift
 
 | TypeScript | Kotlin | Swift |
 |---|---|---|
@@ -250,67 +303,95 @@ public final class LobbyModuleImpl: NSObject, NativeLobbyTyped {
 | callback `(a: A) => void` | `(A) -> Unit`, callable from any thread, at most once | `@escaping (A) -> Void`, the same |
 | `Promise<T>` | `TypedPromise<T>` | `TypedPromise<T>` |
 
-Set `swift.prefix` (for example `"App"`) when the generated Swift names could
+Set `swift.prefix` (for example `"App"`) when generated Swift names could
 clash with the app's or a library's own types.
 
-**Unknown enum values.** An over-the-air JS update can send a value that this
-native build has never seen. Kotlin and Swift then decode it as
-`Unknown(raw)` / `.unknown(raw)` and don't reject it, so `when` and `switch`
-make you handle it. C++ stays strict.
+**Unknown enum values.** An over-the-air JS update can send a value this
+native build has never seen. Kotlin and Swift decode it as `Unknown(raw)` /
+`.unknown(raw)` instead of rejecting it, so `when` and `switch` make you
+handle it. C++ stays strict.
 
-**When JS sends the wrong shape** (a missing field, or a wrong type), the
-error names the path, as in `patch.sortBy: expected a string`. Where it
-goes depends on the method:
+**When JS sends the wrong shape** (a missing field, a wrong type), the error
+names the path, as in `patch.sortBy: expected a string`. Where it goes depends
+on the method:
 
-| Method returns | Where the error goes |
+| Method returns | The error |
 |---|---|
-| `Promise<T>` | The promise is rejected with code `E_TYPED_NATIVE` |
-| A value (a sync method) | An exception, which JS receives as a thrown error |
-| `void` | `onTypedNativeError(method, error)`, which logs by default; override it to report |
+| `Promise<T>` | rejects the promise with code `E_TS_CODEGEN` |
+| a value (a sync method) | is thrown, and JS receives it as an exception |
+| `void` | goes to `onTsCodegenError(method, error)`, which logs by default; override it to report |
 
-### Keeping an existing method as it is: `@passthrough`
+## Watching and sync checks
 
-When you migrate a module, its existing methods may need to keep React
-Native's own native signature (`ReadableMap`, or `JS::NativeX::Foo &` on iOS)
-along with the code that uses it. Tag those methods:
-
-```ts
-/** @passthrough */
-start(options: StartOptions, onDone: (summary: string) => void): void;
-```
-
-The generator copies the method and the types it uses into the loose spec as
-React Native types, so React Native generates exactly what it would have from
-a hand-written spec. Typed adapters skip that method; you implement it on
-React Native's types, as before. Only types React Native's codegen accepts
-can be used there. Anything else (`Record`, tuples, `Omit`, a mixed union, ...)
-is reported at generation time with the parameter's name.
-
-### Libraries and CI
-
-A library ships its generated files, so the apps that use it don't need
-`codegen_cli`. Commit `native/generated`, the Kotlin and Swift outputs, the
-loose specs and `src/turbo`. In CI, run:
+Builds regenerate on their own. Between builds:
 
 ```sh
-npx typed-native <library root> --check
+npx ts-codegen . --watch    # regenerate on every save
+npx ts-codegen . --verify   # is anything out of sync? (exit 1 if so)
+npx ts-codegen . --check    # full check: regenerate into a copy and compare
 ```
 
-It exits 1, listing the files concerned, when a generated file is missing,
-out of date, edited by hand, or no longer generated.
+- **`--watch`** (chokidar) watches the models, the typed specs, the files
+  `copy` brings in, `package.json`, and the generator's own sources. On a
+  change it regenerates and logs which file changed and how long it took
+  (about 0.2 s from save to updated header). A TypeScript error is printed
+  and the watcher keeps running. On start it regenerates only if something is
+  out of sync.
+- **Source checksums.** Every file generated from TypeScript carries a line
+  under its banner:
 
-### Pitfalls
+  ```cpp
+  // AUTO-GENERATED from src/native-models/lobby.ts - do not edit by hand; regenerate instead.
+  // ts-codegen-sources: fnv1a64=9e93fbc13bb25b8d src/native-models/lobby.ts
+  ```
+
+  The hash (FNV-1a 64: a change detector, not a security check) covers the
+  file's TypeScript source and everything it imports, transitively.
+- **`--verify`** re-hashes those sources and lists every generated file whose
+  TypeScript changed or was deleted since it was generated. It only reads
+  files (no CMake, no generator) and takes well under a second, so it suits a
+  pre-commit hook.
+- **`--check`** regenerates everything into a temporary copy and compares. It
+  also catches what `--verify` can't: a model that was never generated, and a
+  generated file edited by hand.
+
+## Libraries and CI
+
+A library ships its generated files, so apps that use it don't need the
+generator. Commit `native/generated`, the Kotlin and Swift output, the loose
+specs and `src/turbo`, and in CI run:
+
+```sh
+npx ts-codegen <library root> --check
+```
+
+It exits 1 and lists the files when a generated file is missing, out of date,
+edited by hand, or no longer generated.
+
+## Pitfalls
 
 - **iOS drops `null` values.** React Native leaves a key out of the
-  `NSDictionary` when its value is `null`. The Kotlin and Swift readers
-  therefore read a missing `T | null` field as `null`. A missing required
-  field is still an error.
-- **Numbers are `Double`.** JS has no integer type, so `number` is `Double`
+  `NSDictionary` when its value is `null`, so the Kotlin and Swift readers read
+  a missing `T | null` field as `null`. A missing required field is still an
+  error.
+- **Numbers are `Double`.** JS has no integer type, so `number` is a `Double`
   everywhere.
-- **Callbacks run at most once.** This is React Native's rule. Calling one
-  again is ignored and logged. To send repeated events, use an event
-  emitter.
-- **Your own Swift types.** Generated names live in the app's module. If one
+- **Callbacks run at most once.** This is React Native's rule. A second call is
+  ignored and logged; use an event emitter for repeated events.
+- **Your own Swift types.** Generated names live in the app's module; if one
   clashes with your code, set `swift.prefix`.
-- **A new method, or a changed signature, needs `pod install`**, as with any
-  React Native spec. A change to a model doesn't.
+- **A new method or a changed signature needs `pod install`**, as with any
+  React Native spec. A changed model doesn't.
+- **CocoaPods and the locale.** With recent Ruby, `pod install` fails with an
+  encoding error unless the shell's locale is UTF-8 (`export LANG=en_US.UTF-8`).
+
+## Files in this folder
+
+| File | What |
+|---|---|
+| `generate.js` | The `ts-codegen` npm command: generate, `--watch`, `--verify`, `--check`. Builds the C++ generator when needed (`TS_CODEGEN_BUILD_DIR` points it at an existing build). |
+| `watch.js` | The watcher behind `--watch` |
+| `ts-codegen.gradle` | Android: the generate task, Kotlin sources, `TS_CODEGEN_DIR` for CMake |
+| `TsCodegen.cmake` | Android: `ts_codegen_setup()`, which compiles the app's C++ modules and adds the generated headers |
+| `ts_codegen.rb` | iOS: `ts_codegen_generate!` and `ts_codegen_configure!` for the Podfile |
+| `test/generate.test.js` | Tests against a throwaway app (`npm test` at the repo root, or ctest `ToolsRn`) |
