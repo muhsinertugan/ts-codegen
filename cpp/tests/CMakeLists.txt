@@ -38,7 +38,8 @@ add_executable(foundation_tests
   test_emitters.cpp
   test_modules.cpp
   test_json.cpp
-  test_features.cpp)
+  test_features.cpp
+  test_payloads.cpp)
 
 target_link_libraries(foundation_tests PRIVATE foundation ts_codegen_lib GTest::gtest_main)
 target_compile_features(foundation_tests PRIVATE cxx_std_17)
@@ -148,6 +149,20 @@ if(NODE_EXECUTABLE AND EXISTS "${CMAKE_SOURCE_DIR}/node_modules/chokidar" AND NO
     COMMAND "${NODE_EXECUTABLE}" --test "${CMAKE_SOURCE_DIR}/tools/rn/test/generate.test.js")
   set_tests_properties(ToolsRn.GenerateVerifyCheckWatch PROPERTIES
     ENVIRONMENT "TS_CODEGEN_BUILD_DIR=${CMAKE_BINARY_DIR}")
+
+  # The generated TurboModule bases and the registration file against React
+  # Native's real headers and its own codegen output, for each version of
+  # RN_BRIDGING_CHECK_VERSIONS (the bridging check above covers the models).
+  find_program(NPM_FOR_RN_MODULES npm)
+  if(RN_BRIDGING_CHECK_VERSIONS AND NPM_FOR_RN_MODULES)
+    foreach(rn_version IN LISTS RN_BRIDGING_CHECK_VERSIONS)
+      add_test(NAME RnModules.Compile_${rn_version}
+        COMMAND "${NODE_EXECUTABLE}" "${CMAKE_SOURCE_DIR}/tools/rn/test/rn-modules-check.js"
+                "${rn_version}" "${CMAKE_BINARY_DIR}/_deps/rn-modules-check")
+      set_tests_properties(RnModules.Compile_${rn_version} PROPERTIES
+        ENVIRONMENT "TS_CODEGEN_BUILD_DIR=${CMAKE_BINARY_DIR}" TIMEOUT 600)
+    endforeach()
+  endif()
 else()
   message(STATUS "node or node_modules/chokidar not found: skipping the tools/rn tests (run `npm install`)")
 endif()

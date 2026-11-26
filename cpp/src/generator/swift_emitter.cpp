@@ -675,7 +675,9 @@ namespace ts_codegen
                         resolved + ") -> Any in " + (m.returns ? s.encode(*m.returns, "v", 1) : std::string("NSNull()")) + " }";
             }
             const bool throws = args.find("try ") != std::string::npos;
-            const std::string call = std::string(throws ? "try " : "") + "impl." + m.name + "(" + args + ")";
+            // The protocol's methods don't throw; only the argument decoders do, and each
+            // carries its own `try` (an outer one is a compiler warning).
+            const std::string call = "impl." + m.name + "(" + args + ")";
             const std::string head = I1 + "@objc public func " + m.name + "(" + objcParams + ")";
             auto body = [&](const std::string &tryPart, const std::string &onError)
             {
