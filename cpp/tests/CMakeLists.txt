@@ -38,7 +38,8 @@ add_executable(foundation_tests
   test_emitters.cpp
   test_modules.cpp
   test_json.cpp
-  test_features.cpp)
+  test_features.cpp
+  test_payloads.cpp)
 
 target_link_libraries(foundation_tests PRIVATE foundation ts_codegen_lib GTest::gtest_main)
 target_compile_features(foundation_tests PRIVATE cxx_std_17)

@@ -316,7 +316,8 @@
    "content-type": "text/plain",
    "class": "news",
    "note": null
-  }
+  },
+  "cpp": "rejects"
  },
  {
   "name": "feed round trip (every construct)",
@@ -655,7 +656,8 @@
    "length": "12px",
    "content-type": "text/plain",
    "class": "news"
-  }
+  },
+  "cpp": "rejects"
  },
  {
   "name": "unknown numeric enum value survives",
@@ -693,7 +695,8 @@
     "1": 0,
     "2": 2
    }
-  }
+  },
+  "cpp": "rejects"
  },
  {
   "name": "unknown enum Record key survives",
@@ -743,7 +746,8 @@
     "1": 0,
     "2": 2
    }
-  }
+  },
+  "cpp": "rejects"
  },
  {
   "name": "missing required field",
@@ -1570,5 +1574,6230 @@
    "history": []
   },
   "error": "Counters.count: expected an integer"
+ },
+ {
+  "name": "bad input: the root is null",
+  "type": "Article",
+  "value": null,
+  "error": "Article: expected an object"
+ },
+ {
+  "name": "bad input: the root is an array",
+  "type": "Article",
+  "value": [],
+  "error": "Article: expected an object"
+ },
+ {
+  "name": "bad input: the root is a string",
+  "type": "Article",
+  "value": "x",
+  "error": "Article: expected an object"
+ },
+ {
+  "name": "bad input: the root is a number",
+  "type": "Article",
+  "value": 1,
+  "error": "Article: expected an object"
+ },
+ {
+  "name": "bad input: the root is a boolean",
+  "type": "Article",
+  "value": true,
+  "error": "Article: expected an object"
+ },
+ {
+  "name": "bad input: a required string is null",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": null,
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.title: expected a string"
+ },
+ {
+  "name": "bad input: a string is a number",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": 5,
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.title: expected a string"
+ },
+ {
+  "name": "bad input: a string is a boolean",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": true,
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.title: expected a string"
+ },
+ {
+  "name": "bad input: a string is an array",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": [
+    "x"
+   ],
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.title: expected a string"
+ },
+ {
+  "name": "bad input: a string is an object",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": {},
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.title: expected a string"
+ },
+ {
+  "name": "bad input: a number is null",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": null,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.createdAt: expected a number"
+ },
+ {
+  "name": "bad input: a number is a boolean",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": true,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.createdAt: expected a number"
+ },
+ {
+  "name": "bad input: a nested object is a string",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": "Ada",
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.author: expected an object"
+ },
+ {
+  "name": "bad input: a nested object is an array",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": [],
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.author: expected an object"
+ },
+ {
+  "name": "bad input: a nested required field is missing",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {},
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.author.name: required field is missing"
+ },
+ {
+  "name": "bad input: an optional field has the wrong type",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada",
+    "email": 5
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.author.email: expected a string"
+ },
+ {
+  "name": "bad input: an array is a string",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": "x",
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.tags: expected an array"
+ },
+ {
+  "name": "bad input: an array is an object",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": {
+    "0": "x"
+   },
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.tags: expected an array"
+ },
+ {
+  "name": "bad input: an array element is null",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    null
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.tags[1]: expected a string"
+ },
+ {
+  "name": "bad input: a nested array element has the wrong type",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3,
+     "4"
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.grid[1][1]: expected a number"
+ },
+ {
+  "name": "bad input: a nested array is not an array",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    3
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.grid[1]: expected an array"
+ },
+ {
+  "name": "bad input: a tuple element has the wrong type",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    "x"
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.position[1]: expected a number"
+ },
+ {
+  "name": "bad input: a tuple is an object",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": {
+    "x": 1,
+    "y": 2
+   },
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.position: expected an array of 2 (tuple)"
+ },
+ {
+  "name": "bad input: a record value has the wrong type",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": "1",
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.counts.draft: expected a number"
+ },
+ {
+  "name": "bad input: a record of arrays holds a scalar",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": 1
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.scores.math: expected an array"
+ },
+ {
+  "name": "lenient input: an enum-keyed record may miss keys",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "bad input: a record is an array",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": [],
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.meta: expected an object"
+ },
+ {
+  "name": "bad input: a union record value is an array",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "a": [
+     1
+    ]
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.meta.a: unexpected an array"
+ },
+ {
+  "name": "bad input: a union record value is null",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "a": null
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.meta.a: unexpected null"
+ },
+ {
+  "name": "bad input: a string enum is a number",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": 1,
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.status: expected a string"
+ },
+ {
+  "name": "bad input: a string enum is null",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": null,
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.status: expected a string"
+ },
+ {
+  "name": "bad input: a numeric literal union gets a string",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": "2",
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.priority: expected a number"
+ },
+ {
+  "name": "unknown enum value: a numeric literal union gets a value outside it",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 4,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "cpp": "rejects"
+ },
+ {
+  "name": "unknown enum value: a string literal union gets a value outside it",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "root",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "cpp": "rejects"
+ },
+ {
+  "name": "unknown enum value: a template literal type gets a plain string",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "huge",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "cpp": "rejects"
+ },
+ {
+  "name": "bad input: a numeric enum is a string",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": "3",
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.flags: expected a number"
+ },
+ {
+  "name": "bad input: a string-or-number union is a boolean",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": true,
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.width: unexpected a boolean (true)"
+ },
+ {
+  "name": "unknown enum value: a string literal inside a union is wrong",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "wide",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "cpp": "rejects"
+ },
+ {
+  "name": "bad input: a nullable string is a number",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": 5,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.note: expected a string"
+ },
+ {
+  "name": "bad input: a Maybe<string> is a number",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": 5,
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.summary: expected a string"
+ },
+ {
+  "name": "bad input: an id array holds a number",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    3
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  },
+  "error": "Article.related[1]: expected a string"
+ },
+ {
+  "name": "bad input: a field with a dash is missing",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "class": "news"
+  },
+  "error": "Article.content-type: required field is missing"
+ },
+ {
+  "name": "bad input: a field named like a keyword is missing",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain"
+  },
+  "error": "Article.class: required field is missing"
+ },
+ {
+  "name": "bad input: a field with a dash has the wrong type",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": 1,
+   "class": "news"
+  },
+  "error": "Article.content-type: expected a string"
+ },
+ {
+  "name": "lenient input: unknown extra fields are ignored",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news",
+   "surprise": {
+    "a": [
+     1,
+     2
+    ]
+   }
+  },
+  "roundTripAs": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "lenient input: unknown fields accept any JSON value",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": [
+    null,
+    [],
+    {},
+    0,
+    -0.5,
+    1e+300,
+    ""
+   ],
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "lenient input: extreme numbers pass through",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1.7976931348623157e+308,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "lenient input: a negative number",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": -1.5e-300,
+   "version": 3,
+   "title": "Hello",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "lenient input: empty strings, empty arrays and empty records",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {},
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "lenient input: a very long string",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "lenient input: unicode and escapes",
+  "type": "Article",
+  "value": {
+   "id": "a1",
+   "createdAt": 1700000000,
+   "version": 3,
+   "title": "héllo ☃ 😀 \n\t\"\\",
+   "status": "published",
+   "priority": 2,
+   "role": "editor",
+   "color": "green",
+   "size": "m-wide",
+   "author": {
+    "name": "Ada"
+   },
+   "tags": [
+    "x",
+    "y"
+   ],
+   "grid": [
+    [
+     1,
+     2
+    ],
+    [
+     3
+    ]
+   ],
+   "position": [
+    10,
+    20.5
+   ],
+   "scores": {
+    "math": [
+     1,
+     2
+    ]
+   },
+   "statusCounts": {
+    "draft": 4
+   },
+   "counts": {
+    "draft": 1,
+    "published": 2,
+    "archived": 0
+   },
+   "meta": {
+    "pages": 12,
+    "lang": "en",
+    "draft": false
+   },
+   "extra": {
+    "anything": [
+     1,
+     "two",
+     null,
+     {
+      "deep": true
+     }
+    ]
+   },
+   "price": {
+    "amount": 9.99,
+    "currency": "eur"
+   },
+   "currency": "usd",
+   "related": [
+    "a2",
+    "a3"
+   ],
+   "flags": 3,
+   "direction": "DOWN",
+   "note": null,
+   "summary": "short",
+   "width": "auto",
+   "length": "12px",
+   "content-type": "text/plain",
+   "class": "news"
+  }
+ },
+ {
+  "name": "bad input: a page of items is not an array",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": {},
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.page.items: expected an array"
+ },
+ {
+  "name": "bad input: an item deep in a page is null",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     null
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.page.items[0]: expected an object"
+ },
+ {
+  "name": "bad input: a generic field has the wrong type",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": "1"
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.page.total: expected a number"
+ },
+ {
+  "name": "bad input: a union array element matches no member",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    {}
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.values[0].items: required field is missing"
+ },
+ {
+  "name": "bad input: a recursive member is the wrong type",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": "x",
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.tree.children: expected an array"
+ },
+ {
+  "name": "bad input: a nested recursive member is the wrong type",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": 1,
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.tree.children[0].label: expected a string"
+ },
+ {
+  "name": "bad input: a nullable recursive member is missing its fields",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {}
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.thread.replyTo.body: required field is missing"
+ },
+ {
+  "name": "unknown enum value: a key remapped array holds a non-key",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 1,
+     "at": [
+      0,
+      0
+     ]
+    },
+    {
+     "type": 2,
+     "from": [
+      0,
+      0
+     ],
+     "to": [
+      1,
+      1
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "nope"
+   ],
+   "title": "T"
+  },
+  "cpp": "rejects"
+ },
+ {
+  "name": "bad input: a discriminated array has an unknown tag",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": 3,
+     "at": [
+      0,
+      0
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.marks[0].type: unknown type a number (3)"
+ },
+ {
+  "name": "bad input: a discriminated array has a string tag",
+  "type": "Feed",
+  "value": {
+   "page": {
+    "items": [
+     {
+      "id": "a1",
+      "createdAt": 1700000000,
+      "version": 3,
+      "title": "Hello",
+      "status": "published",
+      "priority": 2,
+      "role": "editor",
+      "color": "green",
+      "size": "m-wide",
+      "author": {
+       "name": "Ada"
+      },
+      "tags": [
+       "x",
+       "y"
+      ],
+      "grid": [
+       [
+        1,
+        2
+       ],
+       [
+        3
+       ]
+      ],
+      "position": [
+       10,
+       20.5
+      ],
+      "scores": {
+       "math": [
+        1,
+        2
+       ]
+      },
+      "statusCounts": {
+       "draft": 4
+      },
+      "counts": {
+       "draft": 1,
+       "published": 2,
+       "archived": 0
+      },
+      "meta": {
+       "pages": 12,
+       "lang": "en",
+       "draft": false
+      },
+      "extra": {
+       "anything": [
+        1,
+        "two",
+        null,
+        {
+         "deep": true
+        }
+       ]
+      },
+      "price": {
+       "amount": 9.99,
+       "currency": "eur"
+      },
+      "currency": "usd",
+      "related": [
+       "a2",
+       "a3"
+      ],
+      "flags": 3,
+      "direction": "DOWN",
+      "note": null,
+      "summary": "short",
+      "width": "auto",
+      "length": "12px",
+      "content-type": "text/plain",
+      "class": "news"
+     }
+    ],
+    "total": 1
+   },
+   "pairs": [
+    {
+     "first": 1,
+     "second": "one"
+    }
+   ],
+   "summaries": {
+    "items": [
+     {
+      "id": "a1",
+      "title": "Hello",
+      "status": "draft"
+     }
+    ],
+    "total": 1
+   },
+   "shapes": [
+    {
+     "kind": "circle",
+     "radius": 1
+    },
+    {
+     "kind": "rect",
+     "width": 2,
+     "height": 3
+    }
+   ],
+   "marks": [
+    {
+     "type": "1",
+     "at": [
+      0,
+      0
+     ]
+    }
+   ],
+   "values": [
+    "x",
+    1,
+    true,
+    [
+     "a"
+    ],
+    {
+     "items": [
+      1
+     ],
+     "total": 1
+    }
+   ],
+   "current": null,
+   "tree": {
+    "label": "t",
+    "children": [
+     {
+      "label": "c",
+      "children": []
+     }
+    ],
+    "parent": {
+     "label": "p",
+     "children": []
+    }
+   },
+   "thread": {
+    "body": "b",
+    "replyTo": {
+     "body": "a",
+     "replyTo": null
+    }
+   },
+   "owner": "u-1",
+   "stamped": {
+    "text": "hi",
+    "at": 5
+   },
+   "patch": {
+    "title": "New",
+    "flags": 1,
+    "width": 10
+   },
+   "flagged": {
+    "a": true
+   },
+   "strict": {
+    "a": "s",
+    "b": 1
+   },
+   "visible": [
+    "draft",
+    "published"
+   ],
+   "loud": "ARCHIVED",
+   "colorNames": [
+    "Red"
+   ],
+   "keys": [
+    "id",
+    "status"
+   ],
+   "title": "T"
+  },
+  "error": "Feed.marks[0].type: unknown type a string (\"1\")"
+ },
+ {
+  "name": "bad input: a number-keyed record has a non-numeric key",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": [
+    {
+     "sku": "A1",
+     "name": "Chair",
+     "dimensions": {
+      "widthCm": 45,
+      "heightCm": 90,
+      "depthCm": 50.5
+     },
+     "zones": [
+      "front",
+      "overflow"
+     ],
+     "shelf": 2,
+     "discountPct": 12.5
+    },
+    {
+     "sku": "B2",
+     "name": "Lamp",
+     "dimensions": {
+      "widthCm": 20,
+      "heightCm": 60,
+      "depthCm": 20
+     },
+     "zones": [],
+     "shelf": 0
+    }
+   ],
+   "stockBySku": {
+    "A1": 7,
+    "B2": 3
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "abc": 1
+   }
+  },
+  "error": "Catalog.capacityByShelf.abc: Record key \"abc\" is not a number"
+ },
+ {
+  "name": "unknown enum value: a number-keyed record has a fractional key for an enum",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": [
+    {
+     "sku": "A1",
+     "name": "Chair",
+     "dimensions": {
+      "widthCm": 45,
+      "heightCm": 90,
+      "depthCm": 50.5
+     },
+     "zones": [
+      "front",
+      "overflow"
+     ],
+     "shelf": 2,
+     "discountPct": 12.5
+    },
+    {
+     "sku": "B2",
+     "name": "Lamp",
+     "dimensions": {
+      "widthCm": 20,
+      "heightCm": 60,
+      "depthCm": 20
+     },
+     "zones": [],
+     "shelf": 0
+    }
+   ],
+   "stockBySku": {
+    "A1": 7,
+    "B2": 3
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "1.5": 1
+   }
+  },
+  "cpp": "rejects"
+ },
+ {
+  "name": "bad input: a string record value is a string",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": [
+    {
+     "sku": "A1",
+     "name": "Chair",
+     "dimensions": {
+      "widthCm": 45,
+      "heightCm": 90,
+      "depthCm": 50.5
+     },
+     "zones": [
+      "front",
+      "overflow"
+     ],
+     "shelf": 2,
+     "discountPct": 12.5
+    },
+    {
+     "sku": "B2",
+     "name": "Lamp",
+     "dimensions": {
+      "widthCm": 20,
+      "heightCm": 60,
+      "depthCm": 20
+     },
+     "zones": [],
+     "shelf": 0
+    }
+   ],
+   "stockBySku": {
+    "A1": "7"
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "0": 4,
+    "1": 0,
+    "2": 2
+   }
+  },
+  "error": "Catalog.stockBySku.A1: expected a number"
+ },
+ {
+  "name": "bad input: a numeric enum in a nested list is a string",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": [
+    {
+     "sku": "A1",
+     "name": "Chair",
+     "dimensions": {
+      "widthCm": 45,
+      "heightCm": 90,
+      "depthCm": 50.5
+     },
+     "zones": [
+      "front",
+      "overflow"
+     ],
+     "shelf": "2",
+     "discountPct": 12.5
+    }
+   ],
+   "stockBySku": {
+    "A1": 7,
+    "B2": 3
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "0": 4,
+    "1": 0,
+    "2": 2
+   }
+  },
+  "error": "Catalog.products[0].shelf: expected a number"
+ },
+ {
+  "name": "bad input: an enum array holds a number",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": [
+    {
+     "sku": "A1",
+     "name": "Chair",
+     "dimensions": {
+      "widthCm": 45,
+      "heightCm": 90,
+      "depthCm": 50.5
+     },
+     "zones": [
+      1
+     ],
+     "shelf": 2,
+     "discountPct": 12.5
+    }
+   ],
+   "stockBySku": {
+    "A1": 7,
+    "B2": 3
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "0": 4,
+    "1": 0,
+    "2": 2
+   }
+  },
+  "error": "Catalog.products[0].zones[0]: expected a string"
+ },
+ {
+  "name": "bad input: a product is missing a nested field",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": [
+    {
+     "sku": "A1",
+     "name": "Chair",
+     "dimensions": {
+      "widthCm": 45,
+      "heightCm": 90
+     },
+     "zones": [
+      "front",
+      "overflow"
+     ],
+     "shelf": 2,
+     "discountPct": 12.5
+    }
+   ],
+   "stockBySku": {
+    "A1": 7,
+    "B2": 3
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "0": 4,
+    "1": 0,
+    "2": 2
+   }
+  },
+  "error": "Catalog.products[0].dimensions.depthCm: required field is missing"
+ },
+ {
+  "name": "bad input: the products array is null",
+  "type": "Catalog",
+  "value": {
+   "catalogId": "cat-1",
+   "products": null,
+   "stockBySku": {
+    "A1": 7,
+    "B2": 3
+   },
+   "zoneCapacity": {
+    "front": 10,
+    "back": 0,
+    "overflow": 99
+   },
+   "capacityByShelf": {
+    "0": 4,
+    "1": 0,
+    "2": 2
+   }
+  },
+  "error": "Catalog.products: expected an array"
+ },
+ {
+  "name": "bad input: a discriminated union has no tag",
+  "type": "Shape",
+  "value": {
+   "radius": 1
+  },
+  "error": "Shape.kind: unknown kind null"
+ },
+ {
+  "name": "bad input: a discriminated union has a numeric tag",
+  "type": "Shape",
+  "value": {
+   "kind": 1,
+   "radius": 1
+  },
+  "error": "Shape.kind: unknown kind a number (1)"
+ },
+ {
+  "name": "bad input: a discriminated union has a null tag",
+  "type": "Shape",
+  "value": {
+   "kind": null,
+   "radius": 1
+  },
+  "error": "Shape.kind: unknown kind null"
+ },
+ {
+  "name": "bad input: a discriminated union member misses a field",
+  "type": "Shape",
+  "value": {
+   "kind": "rect",
+   "width": 1
+  },
+  "error": "Shape.height: required field is missing"
+ },
+ {
+  "name": "bad input: a discriminated union member has a wrong field type",
+  "type": "Shape",
+  "value": {
+   "kind": "circle",
+   "radius": "1"
+  },
+  "error": "Shape.radius: expected a number"
+ },
+ {
+  "name": "bad input: a discriminated union is an array",
+  "type": "Shape",
+  "value": [],
+  "error": "Shape: unexpected an array"
+ },
+ {
+  "name": "bad input: a discriminated union is null",
+  "type": "Shape",
+  "value": null,
+  "error": "Shape: unexpected null"
+ },
+ {
+  "name": "bad input: a discriminated union is a string",
+  "type": "Shape",
+  "value": "circle",
+  "error": "Shape: unexpected a string (\"circle\")"
+ },
+ {
+  "name": "integer brands accept their limits",
+  "type": "Counters",
+  "value": {
+   "count": 2147483647,
+   "total": -9007199254740991,
+   "history": [
+    -2147483648
+   ],
+   "limit": 0
+  }
+ },
+ {
+  "name": "bad input: an integer brand is null",
+  "type": "Counters",
+  "value": {
+   "count": null,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": 10
+  },
+  "error": "Counters.count: expected an integer"
+ },
+ {
+  "name": "bad input: an integer brand is a boolean",
+  "type": "Counters",
+  "value": {
+   "count": true,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": 10
+  },
+  "error": "Counters.count: expected an integer"
+ },
+ {
+  "name": "bad input: an integer brand is below its range",
+  "type": "Counters",
+  "value": {
+   "count": -2147483649,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": 10
+  },
+  "error": "Counters.count: expected an integer between -2147483648 and 2147483647"
+ },
+ {
+  "name": "bad input: an integer brand is huge",
+  "type": "Counters",
+  "value": {
+   "count": 1e+300,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": 10
+  },
+  "error": "Counters.count: expected an integer between -2147483648 and 2147483647"
+ },
+ {
+  "name": "bad input: an integer array is a string",
+  "type": "Counters",
+  "value": {
+   "count": -2147483648,
+   "total": 9007199254740991,
+   "history": "1",
+   "limit": 10
+  },
+  "error": "Counters.history: expected an array"
+ },
+ {
+  "name": "bad input: an optional integer is a fraction",
+  "type": "Counters",
+  "value": {
+   "count": -2147483648,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": 0.5
+  },
+  "error": "Counters.limit: expected an integer between -2147483648 and 2147483647"
+ },
+ {
+  "name": "bad input: an optional integer is a string",
+  "type": "Counters",
+  "value": {
+   "count": -2147483648,
+   "total": 9007199254740991,
+   "history": [
+    0,
+    1,
+    2147483647
+   ],
+   "limit": "10"
+  },
+  "error": "Counters.limit: expected an integer"
+ },
+ {
+  "name": "bad input: a tuple is null",
+  "type": "Spans",
+  "value": {
+   "short": null,
+   "long": [
+    "b",
+    1,
+    2,
+    3
+   ],
+   "both": [
+    "c",
+    true,
+    4,
+    5
+   ]
+  },
+  "error": "Spans.short: expected an array (tuple)"
+ },
+ {
+  "name": "bad input: a tuple with optional elements is an object",
+  "type": "Spans",
+  "value": {
+   "short": {},
+   "long": [
+    "b",
+    1,
+    2,
+    3
+   ],
+   "both": [
+    "c",
+    true,
+    4,
+    5
+   ]
+  },
+  "error": "Spans.short: expected an array (tuple)"
+ },
+ {
+  "name": "bad input: a tuple optional element has the wrong type",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a",
+    "x"
+   ],
+   "long": [
+    "b",
+    1,
+    2,
+    3
+   ],
+   "both": [
+    "c",
+    true,
+    4,
+    5
+   ]
+  },
+  "error": "Spans.short[1]: expected a number"
+ },
+ {
+  "name": "bad input: a tuple required element has the wrong type",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a",
+    1
+   ],
+   "long": [
+    "b",
+    1,
+    2,
+    3
+   ],
+   "both": [
+    1
+   ]
+  },
+  "error": "Spans.both[0]: expected a string"
+ },
+ {
+  "name": "bad input: a tuple optional element is missing before a wrong rest",
+  "type": "Spans",
+  "value": {
+   "short": [
+    "a",
+    1
+   ],
+   "long": [
+    "b",
+    1,
+    2,
+    3
+   ],
+   "both": [
+    "c",
+    true,
+    "x"
+   ]
+  },
+  "error": "Spans.both[2]: expected a number"
  }
 ]
