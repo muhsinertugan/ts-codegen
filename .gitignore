@@ -7,5 +7,5 @@ build*/
 node_modules/
 dist/
 
-# Phase 3 generator output (canonical headers live in cpp/include/models/)
+# Manual ts-codegen runs (the build generates its own copy into build/generated/)
 cpp/generated/

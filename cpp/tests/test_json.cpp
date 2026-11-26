@@ -1,5 +1,5 @@
 // ===========================================================================
-// Phase 4 — integrated tests for JSON serialization.
+// Integrated tests for JSON serialization.
 // Verifies (1) enum wire values match the TS string-enum literals, (2) every
 // gold-standard model's generated to_json/from_json round-trips a literal
 // JSON payload (the "TS -> C++ -> TS" contract) without loss of precision or
@@ -8,13 +8,17 @@
 // ===========================================================================
 #include <gtest/gtest.h>
 
+#include <limits>
+#include <stdexcept>
+#include <string>
+#include <unordered_map>
+
 #include <nlohmann/json.hpp>
 
-#include "models/api_response.hpp"
-#include "models/app_config.hpp"
-#include "models/catalog.hpp"
-#include "models/equality.hpp"
-#include "models/user_profile.hpp"
+#include "generated/models/api_response.hpp"
+#include "generated/models/app_config.hpp"
+#include "generated/models/catalog.hpp"
+#include "generated/models/user_profile.hpp"
 
 using nlohmann::json;
 using namespace models;
@@ -33,12 +37,12 @@ TEST(JsonEnums, WireValuesMatchTypeScriptLiterals)
     EXPECT_EQ(json("ok").get<ResponseStatus>(), ResponseStatus::Ok);
 }
 
-TEST(JsonEnums, UnknownWireValueFallsBackToFirstMember)
+TEST(JsonEnums, UnknownWireValueThrowsInsteadOfGuessing)
 {
-    // NLOHMANN_JSON_SERIALIZE_ENUM's documented behaviour for an unmapped
-    // wire value: it resolves to the first pair in the table rather than
-    // throwing, so this pins down that (slightly surprising) contract.
-    EXPECT_EQ(json("platinum").get<AccountTier>(), AccountTier::Free);
+    // A value this build doesn't know (version skew, bad payload) must fail
+    // loudly, never silently become some other member.
+    EXPECT_THROW((void)json("platinum").get<AccountTier>(), std::invalid_argument);
+    EXPECT_THROW((void)json(1).get<AccountTier>(), std::invalid_argument); // right meaning, wrong JSON type
 }
 
 // --- TS -> C++ -> TS round-trip: UserProfile --------------------------------
@@ -65,7 +69,7 @@ TEST(JsonRoundTrip, UserProfileFromLiteralPayloadWithoutEmail)
 
     const json roundTripped = profile;
     EXPECT_FALSE(roundTripped.contains("email")); // absent optional -> key omitted, not null
-    EXPECT_EQ(roundTripped, payload);              // TS -> C++ -> TS: identical structure
+    EXPECT_EQ(roundTripped, payload);             // TS -> C++ -> TS: identical structure
 
     EXPECT_EQ(roundTripped.get<UserProfile>(), profile);
 }
@@ -128,7 +132,7 @@ TEST(JsonRoundTrip, ApiResponseWithoutErrorOmitsKey)
 TEST(JsonRoundTrip, AppConfigWithAndWithoutTuning)
 {
     const auto withoutTuning = json::parse(R"({
-        "appName": "Sisal", "buildNumber": 2026, "defaultLocale": "tr-TR",
+        "appName": "Acme", "buildNumber": 2026, "defaultLocale": "tr-TR",
         "flags": {"darkMode": true, "betaSearch": false},
         "supportedLocales": ["tr-TR", "en-US"], "telemetryEnabled": true
     })");
@@ -170,8 +174,8 @@ namespace
         Catalog c;
         c.catalogId = "cat-1";
         c.products = {
-            {"sku-1", "Widget", {10, 20, 30}, {StockZone::Front, StockZone::Back}, 15.5},
-            {"sku-2", "Gadget", {5, 5, 5}, {StockZone::Overflow}, std::nullopt},
+            {"sku-1", "Widget", {10, 20, 30}, {StockZone::Front, StockZone::Back}, ShelfLevel::Top, 15.5},
+            {"sku-2", "Gadget", {5, 5, 5}, {StockZone::Overflow}, ShelfLevel::Floor, std::nullopt},
         };
         c.stockBySku = {{"sku-1", 100}, {"sku-2", 5}};
         c.zoneCapacity = {
@@ -188,7 +192,7 @@ TEST(JsonRoundTrip, CatalogEnumKeyedRecordSerializesAsAnObjectNotAnArray)
 
     // This is the bug this model exists to pin down: nlohmann's own
     // to_json for a non-string-keyed map silently produces an array of
-    // [key, value] pairs, not an object. record_support must override that.
+    // [key, value] pairs, not an object. json/json_support.hpp overrides that.
     ASSERT_TRUE(j.at("zoneCapacity").is_object());
     EXPECT_EQ(j.at("zoneCapacity").at("front").get<double>(), 50);
     EXPECT_EQ(j.at("zoneCapacity").at("overflow").get<double>(), 1000);
@@ -223,6 +227,34 @@ TEST(JsonRoundTrip, CatalogOptionalArrayPresentAndAbsent)
     EXPECT_EQ(j.get<Catalog>(), c);
 }
 
+TEST(JsonRoundTrip, NumericEnumsUseTheirTsNumbersOnTheWire)
+{
+    const json j = sampleCatalog();
+    EXPECT_EQ(j.at("products")[0].at("shelf"), 2); // ShelfLevel::Top, not "Top"
+    EXPECT_EQ(j.at("products")[1].at("shelf"), 0);
+
+    json payload = j;
+    payload["products"][0]["shelf"] = 1;
+    EXPECT_EQ(payload.get<Catalog>().products[0].shelf, ShelfLevel::Middle);
+
+    payload["products"][0]["shelf"] = "Middle"; // the member name is not the wire value
+    EXPECT_THROW((void)payload.get<Catalog>(), std::invalid_argument);
+}
+
+TEST(JsonRoundTrip, OptionalNumericEnumKeyedRecordIsAnObject)
+{
+    Catalog c = sampleCatalog();
+    c.capacityByShelf = std::map<ShelfLevel, double>{{ShelfLevel::Floor, 40}, {ShelfLevel::Top, 10}};
+
+    const json j = c;
+    // Previously an optional non-string-keyed Record bypassed the Record helpers and
+    // serialized as [[0, 40], [2, 10]]; numeric keys must become "0" / "2".
+    ASSERT_TRUE(j.at("capacityByShelf").is_object());
+    EXPECT_EQ(j.at("capacityByShelf").at("0"), 40);
+    EXPECT_EQ(j.at("capacityByShelf").at("2"), 10);
+    EXPECT_EQ(j.get<Catalog>(), c);
+}
+
 // --- error handling: malformed / mismatched JSON at the boundary -----------
 
 TEST(JsonErrors, MalformedTextThrowsParseError)
@@ -244,4 +276,36 @@ TEST(JsonErrors, WrongFieldTypeThrowsTypeError)
         "tier": "free", "roles": [], "addresses": [], "createdAtEpoch": 0
     })");
     EXPECT_THROW(payload.get<UserProfile>(), json::type_error);
+}
+
+// --- Record<number, V> keys: a JS object key is always a string, so number
+// keys are printed the way JS prints them and parsed back strictly.
+TEST(JsonSupport, NumberKeysArePrintedTheWayJsPrintsThem)
+{
+    using json_support::numberKeyToWire;
+    EXPECT_EQ(numberKeyToWire(1), "1");
+    EXPECT_EQ(numberKeyToWire(-42), "-42");
+    EXPECT_EQ(numberKeyToWire(-0.0), "0");
+    EXPECT_EQ(numberKeyToWire(1.5), "1.5");
+    EXPECT_EQ(numberKeyToWire(1e16), "10000000000000000");
+    // Values a long long can't hold: the cast would be undefined behaviour.
+    EXPECT_EQ(numberKeyToWire(1e300), "1e+300");
+    EXPECT_EQ(numberKeyToWire(-1e300), "-1e+300");
+    EXPECT_EQ(numberKeyToWire(std::numeric_limits<double>::quiet_NaN()), "NaN");
+    EXPECT_EQ(numberKeyToWire(std::numeric_limits<double>::infinity()), "Infinity");
+    EXPECT_EQ(numberKeyToWire(-std::numeric_limits<double>::infinity()), "-Infinity");
+}
+
+TEST(JsonSupport, NumberKeyedRecordRoundTripsAndRejectsNonNumberKeys)
+{
+    using NumberMap = std::unordered_map<double, std::string>;
+    const NumberMap original = {{1, "one"}, {2.5, "two and a half"}, {-3, "minus three"}};
+    const json j = original;
+    EXPECT_EQ(j, json::parse(R"({"1": "one", "2.5": "two and a half", "-3": "minus three"})"));
+    EXPECT_EQ(j.get<NumberMap>(), original);
+
+    // "12abc" used to be read as 12; the whole key has to be a number.
+    EXPECT_THROW(json::parse(R"({"12abc": "x"})").get<NumberMap>(), std::invalid_argument);
+    EXPECT_THROW(json::parse(R"({"": "x"})").get<NumberMap>(), std::invalid_argument);
+    EXPECT_THROW(json::parse(R"({"abc": "x"})").get<NumberMap>(), std::invalid_argument);
 }

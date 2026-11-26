@@ -1,90 +1,265 @@
-# Typed Native Data Models Framework (C++)
+# ts-codegen
 
-2026 performance project — current scaffold covers all four phases.
+Write your data types once, in TypeScript, and use them as real native types.
+ts-codegen reads TypeScript interfaces, type aliases and enums and generates:
 
-## Phase 1 — C++ Learning & Setup (May 6 – Jun 7)
-Isolated CMake/C++17 project mirroring the React Native NDK/iOS surface.
-- `cmake/README.md` — host / Android NDK / iOS build commands
-- `cpp/tests/` — GoogleTest suite
+- **C++17 structs and enums** with JSON serialization (`nlohmann::json`).
+- **React Native JSI bridging** (`Bridging<T>`), so a C++ TurboModule takes and
+  returns the generated types directly.
+- **Typed TurboModule bases**: from a TurboModule spec written with your types,
+  a C++ base class with typed pure virtual methods, so the compiler checks the
+  native module against the TypeScript.
+- **Kotlin and Swift** models and typed adapters, for TurboModules written in
+  Kotlin and Swift.
 
-```sh
-cmake -S . -B build && cmake --build build && ctest --test-dir build
+The generator is written in C++. The React Native integration (build hooks,
+watcher, CI checks) is a small Node.js package in `tools/rn`.
+
+```ts
+// app-config.ts
+export interface FeatureFlags { darkMode: boolean; betaSearch: boolean; }
+
+export interface AppConfig {
+  appName: string;
+  buildNumber: number;
+  flags: FeatureFlags;
+  supportedLocales: string[];
+  cacheTtlSeconds?: number;
+}
 ```
 
-## Phase 2 — TypeScript Model Extraction (Jun 10 – Jun 28)
-The "contract": supported TS subset + gold-standard reference models, mirrored
-by canonical C++ structs.
-- `ts/src/models/supported-subset.ts` — allowed types and TS→C++ mapping
-- `ts/src/models/model-schemas.ts` — extracted schema for each gold model
-- `ts/src/models/{user-profile,api-response,app-config}.ts` — gold standard
-- `cpp/include/models/` — canonical C++ counterparts (generator target)
+```cpp
+// app_config.hpp (generated; excerpt)
+namespace models {
+    struct FeatureFlags { bool darkMode{false}; bool betaSearch{false}; };
 
-```sh
-cd ts && npm install && npm run typecheck && npm test
+    struct AppConfig {
+        std::string appName;
+        double buildNumber{0};
+        FeatureFlags flags;
+        std::vector<std::string> supportedLocales;
+        std::optional<double> cacheTtlSeconds;
+    };
+    // + to_json / from_json, operator==, and in app_config.bridging.hpp Bridging<T>
+}
 ```
 
-## Phase 3 — Code Generation Tool (Jul 1 – Aug 16)
-The generator that turns the TypeScript models into the C++ headers — written
-**in C++** (a regex parser, no Compiler AST), so it doubles as the project's
-core Modern C++ exercise.
-- `cpp/include/generator/` + `cpp/src/generator/` — schema, regex parser, and the
-  type-mapping emitter (built as the `codegen` static library)
-- `cpp/src/main.cpp` — the `codegen` CLI
-- `cpp/tests/test_generator.cpp` — parser, type-mapping, and round-trip tests that
-  diff generated output against the canonical `cpp/include/models/` headers
-- Output is written to `cpp/generated/models/` (git-ignored); the hand-written
-  `cpp/include/models/` stays the gold-standard oracle.
+## Contents
+- [Build and test](#build-and-test)
+- [The `ts-codegen` command](#the-ts-codegen-command)
+- [How TypeScript maps to C++](#how-typescript-maps-to-c)
+- [What the generated C++ does](#what-the-generated-c-does)
+- [Using it in a React Native app](#using-it-in-a-react-native-app)
+- [Repository layout](#repository-layout)
+- [Tests and CI](#tests-and-ci)
+- [Performance](#performance)
+
+## Build and test
+
+Requirements: CMake 3.20+, a C++17 compiler (clang or gcc), Node.js 18+ with
+npm. The configure step downloads GoogleTest and nlohmann/json, and the React
+Native compile check downloads React Native's headers with `npm pack`.
 
 ```sh
-cmake -S . -B build && cmake --build build && ctest --test-dir build
-./build/codegen            # regenerate headers into cpp/generated/models/
+npm install                      # tools/rn dependencies (chokidar)
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build           # 80 tests
+(cd ts && npm install && npm run typecheck && npm test)
 ```
 
-## Phase 4 — JSON Serialization & Round-trip Validation
-`nlohmann::json` does the parsing/dumping heavy lifting; the Phase 3 emitter
-generates `to_json`/`from_json` for every struct it produces, so a generated
-header is JSON-serializable the moment the codegen tool runs — closing the
-loop: TS model -> (Phase 3) C++ struct -> (Phase 4) JSON -> C++ struct -> TS.
-- **Library integration**: `nlohmann::json` is fetched via CMake
-  `FetchContent` (like GoogleTest) and hangs off the `foundation` target, so
-  any translation unit that includes a model header gets it for free.
-- **Helper generation**: `cpp/src/generator/emitter.cpp` now emits, right
-  after each enum, a `NLOHMANN_JSON_SERIALIZE_ENUM` wire-value table (using
-  the TS string-enum literal the parser captured — `"free"`, not `"Free"` —
-  via `FieldSchema::wireValue` in `cpp/include/generator/schema.hpp`); and
-  right after each struct, `to_json`/`from_json` free functions. Required
-  fields delegate entirely to nlohmann (`j["x"] = v.x;` /
-  `j.at("x").get_to(v.x);`); optional fields (`x?: T`) are hand-rolled since
-  nlohmann has no built-in `std::optional` support — an absent value omits
-  the key on write, and an absent *or* explicit-`null` key both parse back
-  to `std::nullopt` on read.
-- `cpp/include/models/*.hpp` are the gold-standard oracle: hand-written to
-  contain byte-for-byte (post-whitespace) what the generator produces,
-  verified by `Generator.ReproducesCanonicalHeaders`.
-- `cpp/include/models/equality.hpp` — `operator==`/`!=` for the gold models,
-  needed to assert round-trip fidelity in tests; kept out of the oracle
-  headers since the generator doesn't emit it.
-- `cpp/tests/test_json.cpp` — enum wire-value tests, TS -> C++ -> TS
-  round-trips from literal JSON payloads for all four models (including
-  optional-present/absent/explicit-null and nested-struct cases), a
-  double-precision round-trip check, and error-handling tests
-  (`parse_error` / `type_error` / `out_of_range`).
-- **Stress test — `ts/src/models/catalog.ts` / `cpp/include/models/catalog.hpp`**:
-  a fourth, deliberately harder gold-standard model (three levels of struct
-  nesting, an array of enum values, an optional field on a non-top-level
-  struct, an optional array, and both a string-keyed and an **enum-keyed**
-  `Record<K, V>`). It caught a real bug: nlohmann's own `to_json` only
-  treats a map as a JSON *object* when its key type converts to
-  `std::string` — for a `number`- or enum-keyed `Record<K, V>` it silently
-  falls back to serializing an array of `[key, value]` pairs, which isn't
-  what a TS/JS `Record<K, V>` looks like on the wire. Fixed by
-  `cpp/include/json/record_support.hpp` (generic helpers building/reading
-  the real object) plus an emitter branch that calls them for any
-  non-string-keyed `Record` field instead of delegating straight to
-  nlohmann.
+The build generates the C++ for the models in `ts/src/models/` into
+`build/generated/models/` whenever a model or the generator changes. Code
+includes them as `"generated/models/<name>.hpp"`; there is no hand-written
+copy. Build options, sanitizers and Android/iOS cross builds are described in
+[`cmake/README.md`](cmake/README.md).
+
+## The `ts-codegen` command
+
+The build produces `build/ts-codegen`:
 
 ```sh
-cmake -S . -B build && cmake --build build && ctest --test-dir build
-./build/codegen_cli         # regenerate headers, now including to_json/from_json
+./build/ts-codegen                         # every model in ts/src/models -> cpp/generated/models
+./build/ts-codegen --out DIR a.ts b.ts     # given files -> DIR
+./build/ts-codegen --help                  # every option
 ```
 
+- Files the inputs import (relative imports) are generated too, so every
+  `#include` between generated headers resolves.
+- Each input `x.ts` produces `x.hpp` (types and JSON) and `x.bridging.hpp`
+  (JSI). With `--kotlin-out` / `--swift-out` it also writes Kotlin and Swift.
+- An input declaring `interface Spec extends TurboModule` is a TurboModule
+  spec. The `--rn-*` options say where its outputs go. Apps don't call these by
+  hand; `tools/rn` does.
+- Only files whose content changed are rewritten, so incremental builds stay
+  incremental.
+- Exit status: 0 on success, 1 if any file failed, 2 on bad usage.
+
+**It fails loudly.** Anything the generator can't represent faithfully is
+reported as `file: error: <path>: <reason and fix>`, nothing is written for
+that file, and the command exits 1, which fails the build:
+
+```text
+order.ts: error: Order.placedAt: Date: a Date isn't a JSON/JSI value (it arrives as a string or an object); use an ISO-8601 string or epoch milliseconds (number)
+```
+
+**It finds the repository root** (for the defaults above) from `--root`, then
+`$TS_CODEGEN_REPO_ROOT`, then the checkout it was built from, then the working
+directory and its parents. With explicit files and `--out` it needs none of
+these and runs from anywhere.
+
+## How TypeScript maps to C++
+
+| TypeScript | C++ |
+|---|---|
+| `string` / `number` / `boolean` | `std::string` / `double` / `bool` |
+| `interface`, object type alias, inline `{ ... }`, `A & B`, `extends`, `Partial` / `Required` / `Readonly` / `Pick` / `Omit`, mapped types (with key remapping: `` [K in keyof T as `get${Capitalize<string & K>}`] ``, `as Exclude<K, "id">`), `T["k"]` | `struct` (synthesized where needed) |
+| `enum`, `const enum` (including computed members: `1 << 2`, `A \| B`, string concatenation) | `enum class` with the TS wire values |
+| `"a" \| "b"`, `1 \| 2`, `` `${A}-${B}` ``, `keyof T`, `(typeof X)[keyof typeof X]`, `(typeof ARR)[number]`, `Exclude` / `Extract` / `Uppercase` ... | `enum class` |
+| `kind: "circle"` (a single literal) | `static constexpr` constant, written and checked on the wire |
+| `T[]`, `Array<T>`, `readonly T[]`, `ReadonlyArray<T>`, `T[][]` | `std::vector<...>`, nested to any depth |
+| `[A, B]`, `[x: A, y: B]` | `support::Tuple<A, B>` |
+| `[A, B?]` (may end early; a missing or `null` element is empty), `[A, ...B[]]` | `support::Tuple<A, support::Opt<B>>`, `support::Tuple<A, support::Rest<B>>` |
+| `Record<K, V>`, `{ [k: string]: V }` (K string, number, enum or literals) | `std::unordered_map` / `std::map` |
+| `x?: T`, `T \| undefined` | `std::optional<T>`, omitted when empty |
+| `T \| null` | `std::optional<T>`, sent as `null` |
+| `A \| B` (objects with a literal discriminant, or different JSON kinds) | `std::variant<A, B>` |
+| `interface Page<T>`, `type Pair<A, B = string> = {...}` | class templates (`Page<Product>`) |
+| `type Maybe<T> = T \| null` and other generic aliases | expanded where used |
+| `type ID = string`, `string & { __brand: "Id" }` | `using ID = std::string;` |
+| `number & { __brand: "int32" }`, `number & { __brand: "int64" }` | `support::Int32` / `support::Int64`: whole numbers, checked on the wire (`1.5` or `2^40` is an error); int64 is limited to ±(2⁵³−1), what a JS number holds exactly |
+| a type that contains itself (`parent?: Node`) | `support::Box<T>` where needed |
+| `unknown` / `any` / `object` | `nlohmann::json` |
+| `import { A as B } from "./x"`, `import * as M`, re-exports | `#include "x.hpp"` |
+
+Field names that aren't C++ identifiers (`"content-type"`, `class`) become
+`content_type` / `class_`; the wire key stays the TypeScript name.
+
+**Refused, with a reason and a fix:** functions and methods (callbacks belong
+in a TurboModule spec), `Date`, `Map` / `Set`, `Promise`, `bigint`, classes,
+conditional types, an `as` clause that doesn't evaluate to string literals, a
+rest tuple element that isn't last, unions whose members look the same on the wire (`string[] | number[]`, two
+string enums), object unions without a literal discriminant, recursive
+aliases (`type J = string | J[]`; use an interface or `unknown`), and types
+imported from packages.
+
+## What the generated C++ does
+
+Every generated header starts with where it came from and a checksum of its
+sources (see [sync checks](tools/rn/README.md#watching-and-sync-checks)):
+
+```cpp
+// AUTO-GENERATED from ts/src/models/app-config.ts - do not edit by hand; regenerate instead.
+// ts-codegen-sources: fnv1a64=f856118a7f06a15c ts/src/models/app-config.ts
+```
+
+**JSON (`<model>.hpp`)**, with the same wire format TypeScript uses:
+- Every struct gets `to_json` / `from_json` and a memberwise `operator==`.
+- Enums are sent as their TypeScript values: `"pro"` for a string member, the
+  number for a numeric one (including auto-increment: `enum P { A, B }` sends
+  `0` / `1`). An unknown value throws `std::invalid_argument`; it never
+  silently becomes the first member.
+- Required fields must be present. Optional fields are omitted when empty, and
+  an absent key and an explicit `null` both read back as `std::nullopt`.
+- A `Record` with number or enum keys is a JSON object, as in JavaScript (not
+  the array of pairs nlohmann would produce). Number keys are printed the way
+  JavaScript prints them, and a key that isn't entirely a number is rejected.
+- Runtime helpers: `cpp/include/json/json_support.hpp` and
+  `cpp/include/support/value_types.hpp` (`Box`, `Tuple`).
+
+**JSI (`<model>.bridging.hpp`)**: a `facebook::react::Bridging<T>`
+specialization per enum and struct, so a C++ TurboModule method can take and
+return the models (React Native 0.80+):
+
+```cpp
+// the loose spec React Native reads: echoCatalog(catalog: Object): Object
+models::Catalog echoCatalog(jsi::Runtime &rt, models::Catalog catalog);
+```
+
+- The same wire rules as JSON. Errors are JS exceptions that name the path:
+  `Catalog.products: Product.sku: required field is missing`.
+- It converts into owning values (`std::string`, `std::vector`, ...), so
+  nothing in a model points back into JS memory after the call returns.
+- Kept out of `<model>.hpp`, which stays free of React Native. The bridging
+  header needs C++20 and React Native's `jsi` and `react/bridging` headers.
+  Runtime helpers: `cpp/include/bridging/bridging_support.hpp`.
+
+## Using it in a React Native app
+
+The repository is also an npm package, `ts-codegen`, and a React Native
+library: autolinking wires it into the app, so the setup is three commands and
+no edits to `Podfile`, `build.gradle`, CMake or `OnLoad.cpp`:
+
+```sh
+npm install --save-dev file:<path to this repo>
+npx ts-codegen init          # package.json, folders, a working example
+cd ios && pod install
+```
+
+After that the Android and iOS builds regenerate everything on every build.
+While you edit: `npx ts-codegen --watch`; before committing: `npx ts-codegen --verify`.
+
+Setup, typed specs, Kotlin and Swift modules, the watcher and the CI checks
+are in [`tools/rn/README.md`](tools/rn/README.md).
+
+## Repository layout
+
+| Path | What |
+|---|---|
+| `cpp/src/main.cpp` | The `ts-codegen` command |
+| `cpp/src/generator/` | `ts_lexer.cpp` and `ts_parser*.cpp` (tokenizer and recursive-descent parser for TS type syntax), `lowering*.cpp` (evaluates the types into the schema; `lowering_internal.hpp` lists which file does what), the emitters (`emitter.cpp` C++ and JSON, `bridging_emitter.cpp` JSI, `module_emitter.cpp` TurboModules, `kotlin_emitter.cpp` and `swift_emitter.cpp`, with their runtimes in `*_runtime.cpp`), `source_stamp.cpp` (checksums) |
+| `cpp/include/generator/` | The generator's headers, including `schema.hpp` (the type model every emitter works from) |
+| `cpp/include/{json,bridging,support}/` | Runtime headers the generated C++ includes |
+| `cpp/tests/` | GoogleTest suite, fixtures, and the Swift parity test |
+| `ts/src/models/` | Reference models (user profile, API response, app config, catalog), generated at build time |
+| `tools/rn/`, `react-native.config.js`, `ts-codegen.podspec`, `android/` | The React Native integration: the `ts-codegen` npm command (`init`, generate, watch, checks) and what React Native's autolinking links into an app |
+| `cmake/README.md` | Build options and cross builds |
+
+## Tests and CI
+
+`ctest --test-dir build` runs:
+
+| Suite | Covers |
+|---|---|
+| `Parser`, `TypeMapping` (`test_parser.cpp`) | Every TypeScript construct, and the refusals and their messages |
+| `Generator`, `Bridging`, `SourceStamp`, `TypeUtils` (`test_emitters.cpp`) | The model-header and bridging emitters' output, source checksums, shared helpers |
+| `Modules`, `Platform` (`test_modules.cpp`) | TurboModule specs, and the Kotlin and Swift output |
+| `JsonRoundTrip`, `JsonEnums`, `JsonErrors`, `JsonSupport` (`test_json.cpp`) | TS → C++ → TS round trips of the reference models from literal JSON, enum wire values, error cases, `Record` keys |
+| `Features` (`test_features.cpp`) | Every construct in `fixtures/ts-features.ts`, generated and round-tripped through JSON |
+| `Models` (`test_models.cpp`) | Compile-time checks that the reference models have the expected C++ types |
+| `SwiftParity.SharedPayloads` (macOS) | The generated Swift decodes and re-encodes `fixtures/payloads/cases.json` like C++ does |
+| `ToolsRn.GenerateVerifyCheckWatch` | `tools/rn` against a throwaway app: generation, `--verify`, `--check`, `--watch` (also `npm test`) |
+
+The build also compiles every generated bridging header against React Native
+0.80.3 and 0.88.0 with `-Werror` (`-DRN_BRIDGING_CHECK_VERSIONS=...` to change
+the list).
+
+The same payloads are decoded by the Kotlin output in a React Native app's JVM
+tests; that needs React Native's Android library, so it lives outside this
+repository.
+
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
+
+| Job | Runs |
+|---|---|
+| `build-and-test` | Linux and macOS (clang): build, `ctest` (including the React Native compile check, the `tools/rn` tests, and Swift parity on macOS) |
+| `sanitizers` | Linux: everything under AddressSanitizer and UndefinedBehaviorSanitizer |
+| `android-cross-build` | Linux: everything compiled for arm64 Android with the runner's NDK |
+| `typescript` | `ts/`: typecheck and Jest |
+
+## Performance
+
+The same typed round trip, JS → `models::Catalog` → JS, through the generated
+JSI bridging and through JSON text (`JSON.stringify` → nlohmann →
+`JSON.parse`). Microseconds per call, release builds, measured in a React
+Native 0.80.3 test app on an iPhone 17 simulator and an arm64 Android emulator:
+
+| products | iOS JSI | iOS JSON | Android JSI | Android JSON |
+|---:|---:|---:|---:|---:|
+| 1 | 10 | 78 | 6 | 83 |
+| 10 | 21 | 123 | 20 | 125 |
+| 100 | 184 | 557 | 176 | 549 |
+| 1000 | 1884 | 6097 | 1804 | 5364 |
+
+JSI is 3–13× faster. The gap is largest for small payloads, where JSON's fixed
+cost dominates, and about 3× at 1,000 products.

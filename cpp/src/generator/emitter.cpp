@@ -1,277 +1,436 @@
 // ===========================================================================
-// Phase 3 — emitter implementation.
+// Model-header emitter implementation.
 // Formatting: Allman braces, 4-space indent, values default-initialised so a
 // freshly constructed struct is always in a valid state.
 //
-// Phase 4 addition: right after each enum/struct definition, emit its
-// nlohmann::json helpers (NLOHMANN_JSON_SERIALIZE_ENUM for enums,
-// to_json/from_json for structs) so the generated header is immediately
-// JSON-serializable. nlohmann handles primitives, vectors, and (string-keyed)
-// maps natively; the one thing it doesn't know is std::optional, so that's
-// the one case emitStructSerialization special-cases: an absent field is
-// omitted from the JSON object entirely, matching how an optional TS field
-// is normally either left out of the payload or sent as null.
+// Layout of a generated header (each part only needs what precedes it):
+//   1. enums + their JSON helpers
+//   2. forward declarations + JSON/equality prototypes for every struct
+//   3. type aliases            (using X = ...)
+//   4. struct definitions      (each after the structs it holds by value)
+//   5. std::variant serializers (namespace nlohmann; need complete types)
+//   6. struct JSON helpers + operator==
+// Container conversions (optional, enum/number-keyed maps, Box, Tuple) come
+// from json/json_support.hpp, so a struct's helpers are uniformly
+// `j[key] = v.x` / `j.at(key).get_to(v.x)` at any nesting depth.
 // ===========================================================================
 #include "generator/emitter.hpp"
 
 #include <cstddef>
-#include <unordered_map>
+#include <functional>
+#include <map>
+#include <set>
 
-namespace codegen_cli
+namespace ts_codegen
 {
     namespace
     {
 
         const std::string IND1 = "    ";
         const std::string IND2 = "        ";
+        const std::string IND3 = "            ";
 
-        std::string primitiveToCpp(const std::string &ts)
+        std::string literalExpr(const Literal &l)
         {
-            if (ts == "string")
-                return "std::string";
-            if (ts == "number")
-                return "double"; // C++ double mirrors JS number
-            if (ts == "boolean")
-                return "bool";
-            return ts; // enum / model name passes through unchanged
+            if (l.kind == Literal::Kind::String)
+                return cppStringLiteral(l.text);
+            if (l.kind == Literal::Kind::Number)
+                return cppNumberLiteral(l.text);
+            return l.text;
         }
 
-        std::unordered_map<std::string, std::string> enumFirstMembers(
-            const std::vector<ModelSchema> &schemas)
+        std::string memberLiteral(const FieldSchema &m)
         {
-            std::unordered_map<std::string, std::string> first;
-            for (const ModelSchema &s : schemas)
-                if (s.cppKind == CppKind::EnumClass && !s.fields.empty())
-                    first.emplace(s.name, s.fields.front().name);
-            return first;
+            return m.wireIsNumber ? cppNumberLiteral(m.wireValue) : cppStringLiteral(m.wireValue);
         }
 
         // `{...}` brace-initialiser so structs never hold indeterminate values.
-        std::string defaultInit(
-            const FieldSchema &f,
-            const std::unordered_map<std::string, std::string> &enumFirst)
+        std::string defaultInit(const TypeRef &t, const SchemaLookup &lookup, const std::string &prefix)
         {
-            if (f.optional || f.isArray)
-                return ""; // optional / empty vector are already valid
-            if (f.category == FieldCategory::Primitive)
+            switch (t.kind)
             {
-                if (f.tsType == "number")
+            case TypeRef::Kind::Primitive:
+                if (t.name == "number" || t.name == "int32" || t.name == "int64")
                     return "{0}";
-                if (f.tsType == "boolean")
+                if (t.name == "boolean")
                     return "{false}";
-                return ""; // std::string default-constructs empty
+                return "";
+            case TypeRef::Kind::Named:
+                if (const ModelSchema *s = lookup(t.name))
+                {
+                    if (s->cppKind == CppKind::EnumClass && !s->fields.empty())
+                        return "{" + prefix + s->name + "::" + s->fields.front().cppName + "}";
+                    if (s->cppKind == CppKind::Alias)
+                        return defaultInit(s->aliasOf, lookup, prefix);
+                }
+                return "";
+            case TypeRef::Kind::TypeParam:
+                return "{}";
+            default:
+                return "";
             }
-            if (f.category == FieldCategory::Enum)
-            {
-                const auto it = enumFirst.find(f.tsType);
-                if (it != enumFirst.end())
-                    return "{" + f.tsType + "::" + it->second + "}";
-            }
-            return ""; // nested struct default-constructs
+        }
+
+        // A member named like a type it uses (`Status Status;`) would hide that
+        // type for later members, so such a struct spells types models::X.
+        std::string typePrefixFor(const ModelSchema &s)
+        {
+            std::set<std::string> typeNames;
+            for (const FieldSchema &f : s.fields)
+                forEachType(f.type, [&](const TypeRef &r)
+                            { if (r.kind == TypeRef::Kind::Named) typeNames.insert(r.name); });
+            for (const FieldSchema &f : s.fields)
+                if (typeNames.count(f.cppName) != 0)
+                    return "models::";
+            return "";
         }
 
         std::string emitEnum(const ModelSchema &e)
         {
-            std::string out = IND1 + "enum class " + e.name + "\n" + IND1 + "{\n";
+            std::string out;
+            if (!e.origin.empty())
+                out += IND1 + "// from " + e.origin + "\n";
+            out += IND1 + "enum class " + e.name + "\n" + IND1 + "{\n";
             for (std::size_t i = 0; i < e.fields.size(); ++i)
-            {
-                out += IND2 + e.fields[i].name;
-                if (i + 1 < e.fields.size())
-                    out += ",";
-                out += "\n";
-            }
+                out += IND2 + e.fields[i].cppName + (i + 1 < e.fields.size() ? ",\n" : "\n");
             return out + IND1 + "};";
         }
 
-        std::string emitStruct(
-            const ModelSchema &s,
-            const std::unordered_map<std::string, std::string> &enumFirst)
-        {
-            std::string out = IND1 + "struct " + s.name + "\n" + IND1 + "{\n";
-            for (const FieldSchema &f : s.fields)
-                out += IND2 + fieldToCpp(f) + " " + f.name + defaultInit(f, enumFirst) + ";\n";
-            return out + IND1 + "};";
-        }
-
-        // The field's C++ type with the std::optional<...> wrapper stripped —
-        // what to_json/from_json exchange with nlohmann for an optional field.
-        std::string innerCppType(const FieldSchema &f)
-        {
-            FieldSchema inner = f;
-            inner.optional = false;
-            return fieldToCpp(inner);
-        }
-
-        // NLOHMANN_JSON_SERIALIZE_ENUM(Name, {{Name::A, "wireA"}, ...}) — the
-        // wire values are the TS string-enum literals the parser captured
-        // (schema.hpp's FieldSchema::wireValue), not the C++ member names.
+        // to_json/from_json for an enum, keyed on the TS wire values — not the
+        // C++ member names. An unknown wire value throws instead of silently
+        // becoming the first member.
         std::string emitEnumSerialization(const ModelSchema &e)
         {
-            std::string out = IND1 + "NLOHMANN_JSON_SERIALIZE_ENUM(" + e.name + ", {\n";
+            const bool empty = e.fields.empty();
+            std::string toJ = IND1 + "inline void to_json(nlohmann::json &" + (empty ? "" : "j") + ", const " + e.name +
+                              " &v)\n" + IND1 + "{\n" + IND2 + "switch (v)\n" + IND2 + "{\n";
+            std::string fromJ = IND1 + "inline void from_json(const nlohmann::json &j, " + e.name + (empty ? " &" : " &v") +
+                                ")\n" + IND1 + "{\n";
             for (const FieldSchema &m : e.fields)
             {
-                const std::string wire = m.wireValue.empty() ? m.name : m.wireValue;
-                out += IND2 + "{" + e.name + "::" + m.name + ", \"" + wire + "\"},\n";
+                const std::string member = e.name + "::" + m.cppName;
+                toJ += IND2 + "case " + member + ":\n" + IND3 + "j = " + memberLiteral(m) + ";\n" + IND3 + "return;\n";
+                fromJ += IND2 + "if (j == " + memberLiteral(m) + ")\n" + IND2 + "{\n" + IND3 + "v = " + member + ";\n" +
+                         IND3 + "return;\n" + IND2 + "}\n";
             }
-            return out + IND1 + "})";
+            toJ += IND2 + "}\n" + IND2 + "throw std::invalid_argument(\"" + e.name + ": value has no wire mapping\");\n" + IND1 + "}";
+            fromJ += IND2 + "throw std::invalid_argument(\"" + e.name + ": unknown wire value \" + j.dump());\n" + IND1 + "}";
+            return toJ + "\n\n" + fromJ;
         }
 
-        // to_json/from_json for one struct. Required fields delegate entirely
-        // to nlohmann (`j[name] = v.name;` / `j.at(name).get_to(v.name);`);
-        // optional fields add/check the key manually since nlohmann has no
-        // built-in std::optional support.
-        std::string emitStructSerialization(const ModelSchema &s)
+        std::string structType(const ModelSchema &s)
         {
-            std::string toJ = IND1 + "inline void to_json(nlohmann::json &j, const " +
-                              s.name + " &v)\n" + IND1 + "{\n" + IND2 +
-                              "j = nlohmann::json::object();\n";
-            std::string fromJ = IND1 + "inline void from_json(const nlohmann::json &j, " +
-                                s.name + " &v)\n" + IND1 + "{\n";
+            return s.name + templateArgs(s);
+        }
 
+        std::string emitPrototypes(const ModelSchema &s)
+        {
+            const std::string head = s.typeParams.empty() ? IND1 : IND1 + templateHead(s, false) + "\n" + IND1;
+            const std::string t = structType(s);
+            return head + "inline void to_json(nlohmann::json &j, const " + t + " &v);\n" +
+                   head + "inline void from_json(const nlohmann::json &j, " + t + " &v);\n" +
+                   head + "inline bool operator==(const " + t + " &a, const " + t + " &b);\n" +
+                   head + "inline bool operator!=(const " + t + " &a, const " + t + " &b);";
+        }
+
+        std::string emitStruct(const ModelSchema &s, const SchemaLookup &lookup)
+        {
+            const std::string prefix = typePrefixFor(s);
+            std::string out;
+            if (!s.origin.empty())
+                out += IND1 + "// from " + s.origin + "\n";
+            if (!s.typeParams.empty())
+                out += IND1 + templateHead(s, false) + "\n";
+            out += IND1 + "struct " + s.name + "\n" + IND1 + "{\n";
             for (const FieldSchema &f : s.fields)
             {
-                const std::string key = "\"" + f.name + "\"";
-                // A Record<K, V> with a non-string K (`number`, or an enum)
-                // isn't a JSON object to nlohmann's own to_json/from_json —
-                // it silently falls back to an array of [key, value] pairs.
-                // record_support builds/reads the real object instead.
-                const bool nonStringKeyedMap =
-                    f.category == FieldCategory::Map && f.keyType != "string";
-
-                if (f.optional)
+                if (f.constant)
                 {
-                    toJ += IND2 + "if (v." + f.name + ".has_value())\n" +
-                           IND2 + IND1 + "j[" + key + "] = *v." + f.name + ";\n";
-                    // A present-but-null key means the same thing as an
-                    // absent one: both are "no value", not "value is null".
-                    fromJ += IND2 + "if (j.contains(" + key + ") && !j.at(" + key +
-                             ").is_null())\n" +
-                             IND2 + IND1 + "v." + f.name + " = j.at(" + key + ").get<" +
-                             innerCppType(f) + ">();\n" +
-                             IND2 + "else\n" +
-                             IND2 + IND1 + "v." + f.name + " = std::nullopt;\n";
+                    const char *type = f.constant->kind == Literal::Kind::String   ? "const char *"
+                                       : f.constant->kind == Literal::Kind::Number ? "double "
+                                                                                   : "bool ";
+                    out += IND2 + "static constexpr " + type + f.cppName + " = " + literalExpr(*f.constant) +
+                           "; // always this value on the wire\n";
+                    continue;
                 }
-                else if (nonStringKeyedMap)
+                out += IND2 + typeToCpp(f.type, prefix) + " " + f.cppName + defaultInit(f.type, lookup, prefix) + ";\n";
+            }
+            return out + IND1 + "};";
+        }
+
+        std::string emitAlias(const ModelSchema &a)
+        {
+            return IND1 + "using " + a.name + " = " + typeToCpp(a.aliasOf) + ";";
+        }
+
+        std::string emitStructHelpers(const ModelSchema &s)
+        {
+            const std::string head = s.typeParams.empty() ? IND1 : IND1 + templateHead(s, false) + "\n" + IND1;
+            const std::string t = structType(s);
+            const bool data = hasData(s);
+            const bool any = !s.fields.empty();
+
+            std::string toJ = head + "inline void to_json(nlohmann::json &j, const " + t + (data ? " &v" : " &") + ")\n" +
+                              IND1 + "{\n" + IND2 + "j = nlohmann::json::object();\n";
+            std::string fromJ = head + "inline void from_json(const nlohmann::json &" + (any ? "j" : "") + ", " + t +
+                                (data ? " &v" : " &") + ")\n" + IND1 + "{\n";
+            for (const FieldSchema &f : s.fields)
+            {
+                const std::string key = cppStringLiteral(f.name);
+                const std::string member = "v." + f.cppName;
+                if (f.constant)
                 {
-                    const std::string valueType = primitiveToCpp(f.tsType);
-                    toJ += IND2 + "j[" + key + "] = record_support::toJsonObject(v." +
-                           f.name + ");\n";
-                    if (f.keyType == "number")
-                        fromJ += IND2 + "v." + f.name + " = record_support::numberKeyedFromJson<" +
-                                 valueType + ">(j.at(" + key + "));\n";
-                    else
-                        fromJ += IND2 + "v." + f.name + " = record_support::enumKeyedFromJson<" +
-                                 primitiveToCpp(f.keyType) + ", " + valueType + ">(j.at(" + key + "));\n";
+                    const std::string lit = literalExpr(*f.constant);
+                    const std::string shown =
+                        f.constant->kind == Literal::Kind::String ? cppStringLiteral(f.constant->text) : f.constant->text;
+                    toJ += IND2 + "j[" + key + "] = " + lit + ";\n";
+                    fromJ += IND2 + "if (j.at(" + key + ") != " + lit + ")\n" + IND3 + "throw std::invalid_argument(" +
+                             cppStringLiteral(s.name + "." + f.name + ": expected " + shown + ", got ") + " + j.at(" + key +
+                             ").dump());\n";
+                }
+                else if (f.optional)
+                {
+                    toJ += IND2 + "if (" + member + ")\n" + IND3 + "j[" + key + "] = *" + member + ";\n";
+                    // A present-but-null key means the same as an absent one.
+                    fromJ += IND2 + "if (j.contains(" + key + ") && !j.at(" + key + ").is_null())\n" + IND3 + member +
+                             " = j.at(" + key + ").get<" + typeToCpp(f.type.args[0]) + ">();\n" + IND2 + "else\n" + IND3 +
+                             member + " = std::nullopt;\n";
                 }
                 else
                 {
-                    toJ += IND2 + "j[" + key + "] = v." + f.name + ";\n";
-                    fromJ += IND2 + "j.at(" + key + ").get_to(v." + f.name + ");\n";
+                    toJ += IND2 + "j[" + key + "] = " + member + ";\n";
+                    fromJ += IND2 + "j.at(" + key + ").get_to(" + member + ");\n";
                 }
             }
-
             toJ += IND1 + "}";
             fromJ += IND1 + "}";
-            return toJ + "\n\n" + fromJ;
+
+            std::string eq = head + "inline bool operator==(const " + t + (data ? " &a, const " : " &, const ") + t +
+                             (data ? " &b)\n" : " &)\n") + IND1 + "{\n" + IND2 + "return ";
+            bool first = true;
+            for (const FieldSchema &f : s.fields)
+            {
+                if (f.constant)
+                    continue;
+                eq += (first ? "" : " &&\n" + IND2 + "       ") + std::string("a.") + f.cppName + " == b." + f.cppName;
+                first = false;
+            }
+            eq += std::string(first ? "true" : "") + ";\n" + IND1 + "}\n";
+            eq += head + "inline bool operator!=(const " + t + " &a, const " + t + " &b) { return !(a == b); }";
+            return toJ + "\n\n" + fromJ + "\n\n" + eq;
+        }
+
+        std::string variantLabel(const TypeRef &v)
+        {
+            return v.label.empty() ? "union" : v.label;
+        }
+
+        // nlohmann serializer for one std::variant: to JSON via the active
+        // alternative; from JSON by the value's kind (string / number /
+        // boolean / array / object) and, for several object alternatives, a
+        // literal discriminant property.
+        std::string emitVariantSerializer(const TypeRef &v, const SchemaLookup &lookup)
+        {
+            const std::string type = typeToCpp(v, "models::");
+            const std::string guard = "MODELS_JSON_VARIANT_" + stableHash(type);
+            const std::string label = variantLabel(v);
+            std::string out = "#ifndef " + guard + "\n#define " + guard + "\nnamespace nlohmann\n{\n" + IND1 +
+                              "template <>\n" + IND1 + "struct adl_serializer<" + type + ">\n" + IND1 + "{\n";
+            out += IND2 + "static void to_json(json &j, const " + type + " &v)\n" + IND2 + "{\n" + IND3 +
+                   "std::visit([&j](const auto &alt) { j = alt; }, v);\n" + IND2 + "}\n\n";
+            out += IND2 + "static void from_json(const json &j, " + type + " &v)\n" + IND2 + "{\n";
+
+            std::vector<const TypeRef *> objects;
+            for (const TypeRef &alt : v.args)
+            {
+                const WireKinds k = wireKinds(alt, lookup);
+                if (k.object)
+                {
+                    objects.push_back(&alt);
+                    continue;
+                }
+                std::string test;
+                auto add = [&](const char *check)
+                { test += (test.empty() ? "" : " || ") + std::string(check); };
+                if (k.string)
+                    add("j.is_string()");
+                if (k.number)
+                    add("j.is_number()");
+                if (k.boolean)
+                    add("j.is_boolean()");
+                if (k.array)
+                    add("j.is_array()");
+                if (test.empty())
+                    continue;
+                out += IND3 + "if (" + test + ")\n" + IND3 + "{\n" + IND3 + IND1 + "v = j.get<" +
+                       typeToCpp(alt, "models::") + ">();\n" + IND3 + IND1 + "return;\n" + IND3 + "}\n";
+            }
+            if (objects.size() == 1)
+                out += IND3 + "if (j.is_object())\n" + IND3 + "{\n" + IND3 + IND1 + "v = j.get<" +
+                       typeToCpp(*objects[0], "models::") + ">();\n" + IND3 + IND1 + "return;\n" + IND3 + "}\n";
+            else if (objects.size() > 1)
+            {
+                const std::string key = cppStringLiteral(v.name);
+                out += IND3 + "if (j.is_object())\n" + IND3 + "{\n" + IND3 + IND1 + "const json &tag = j.at(" + key + ");\n";
+                for (const TypeRef *alt : objects)
+                {
+                    const ModelSchema *s = alt->kind == TypeRef::Kind::Named ? lookup(alt->name) : nullptr;
+                    const Literal *lit = s ? constantOf(*s, v.name) : nullptr;
+                    if (lit == nullptr)
+                        continue;
+                    out += IND3 + IND1 + "if (tag == " + literalExpr(*lit) + ")\n" + IND3 + IND1 + "{\n" + IND3 + IND2 +
+                           "v = j.get<" + typeToCpp(*alt, "models::") + ">();\n" + IND3 + IND2 + "return;\n" + IND3 + IND1 + "}\n";
+                }
+                out += IND3 + IND1 + "throw std::invalid_argument(" + cppStringLiteral(label + ": unknown " + v.name + " ") +
+                       " + tag.dump());\n" + IND3 + "}\n";
+            }
+            out += IND3 + "throw std::invalid_argument(" + cppStringLiteral(label + ": unexpected JSON ") +
+                   " + std::string(j.type_name()));\n" + IND2 + "}\n" + IND1 + "};\n} // namespace nlohmann\n#endif";
+            return out;
         }
 
     } // namespace
 
-    std::string fieldToCpp(const FieldSchema &field)
+    std::string fieldToCpp(const FieldSchema &field, const std::string &typePrefix)
     {
-        std::string t;
-        if (field.category == FieldCategory::Map)
-        {
-            const std::string key = primitiveToCpp(field.keyType);
-            const std::string value = primitiveToCpp(field.tsType);
-            // string/number keys are hashable -> unordered_map; enums use ordered map.
-            const bool hashable = field.keyType == "string" || field.keyType == "number";
-            t = (hashable ? "std::unordered_map<" : "std::map<") + key + ", " + value + ">";
-        }
-        else
-        {
-            t = primitiveToCpp(field.tsType);
-            if (field.isArray)
-                t = "std::vector<" + t + ">";
-        }
-        if (field.optional)
-            t = "std::optional<" + t + ">";
-        return t;
+        return typeToCpp(field.type, typePrefix);
     }
 
-    std::string generateHeader(const std::vector<ModelSchema> &schemas,
-                               const std::string &source)
+    std::string templateHead(const ModelSchema &s, bool withDefaults)
     {
-        const auto enumFirst = enumFirstMembers(schemas);
+        std::string out = "template <";
+        for (std::size_t i = 0; i < s.typeParams.size(); ++i)
+        {
+            out += (i == 0 ? "typename " : ", typename ") + s.typeParams[i];
+            if (withDefaults && i < s.typeParamDefaults.size() && s.typeParamDefaults[i])
+                out += " = " + typeToCpp(*s.typeParamDefaults[i]);
+        }
+        return out + ">";
+    }
 
-        // Enums are grouped first with no blank line between them; each struct is
-        // its own block. Blocks are then joined by a blank line. An enum/struct's
-        // nlohmann::json helpers immediately follow its own definition.
-        std::vector<std::string> parts;
-        std::string enumsJoined;
-        bool haveEnum = false;
+    std::string templateArgs(const ModelSchema &s)
+    {
+        if (s.typeParams.empty())
+            return "";
+        std::string out = "<";
+        for (std::size_t i = 0; i < s.typeParams.size(); ++i)
+            out += (i == 0 ? "" : ", ") + s.typeParams[i];
+        return out + ">";
+    }
+
+    SchemaLookup combinedLookup(const std::vector<ModelSchema> &schemas, const SchemaLookup &fallback)
+    {
+        return [&schemas, fallback](const std::string &name) -> const ModelSchema *
+        {
+            for (const ModelSchema &s : schemas)
+                if (s.name == name)
+                    return &s;
+            return fallback ? fallback(name) : nullptr;
+        };
+    }
+
+    std::vector<TypeRef> variantsInOrder(const std::vector<ModelSchema> &schemas, const SchemaLookup &lookup)
+    {
+        std::map<std::string, TypeRef> found;
+        std::vector<std::string> order;
+        std::set<std::string> aliasesSeen;
+        // Post-order: a variant is listed after every variant inside it
+        // (looking through aliases), so its serializer can use theirs.
+        std::function<void(const TypeRef &)> visit = [&](const TypeRef &t)
+        {
+            for (const TypeRef &a : t.args)
+                visit(a);
+            if (t.kind == TypeRef::Kind::Named && aliasesSeen.insert(t.name).second)
+                if (const ModelSchema *s = lookup(t.name); s && s->cppKind == CppKind::Alias)
+                    visit(s->aliasOf);
+            if (t.kind == TypeRef::Kind::Variant)
+            {
+                const std::string key = typeToCpp(t, "models::");
+                if (found.emplace(key, t).second)
+                    order.push_back(key);
+            }
+        };
         for (const ModelSchema &s : schemas)
         {
-            if (s.cppKind != CppKind::EnumClass)
-                continue;
-            if (haveEnum)
-                enumsJoined += "\n\n";
-            enumsJoined += emitEnum(s) + "\n\n" + emitEnumSerialization(s);
-            haveEnum = true;
-        }
-        if (haveEnum)
-            parts.push_back(enumsJoined);
-        for (const ModelSchema &s : schemas)
-            if (s.cppKind == CppKind::Struct)
-                parts.push_back(emitStruct(s, enumFirst) + "\n\n" + emitStructSerialization(s));
-
-        std::string body;
-        for (std::size_t i = 0; i < parts.size(); ++i)
-        {
-            if (i != 0)
-                body += "\n\n";
-            body += parts[i];
-        }
-
-        const std::string banner =
-            "// ===========================================================================\n"
-            "// AUTO-GENERATED from " +
-            source +
-            " - do not edit by hand; regenerate instead.\n"
-            "//   string -> std::string   number -> double   boolean -> bool\n"
-            "//   enum   -> enum class     T[]   -> std::vector<T>   x? -> std::optional<T>\n"
-            "// Every enum/struct is followed by its nlohmann::json to_json/from_json.\n"
-            "// ===========================================================================\n";
-
-        // Extra STL headers only when a Record<K, V> field needs them.
-        bool needUnorderedMap = false;
-        bool needMap = false;
-        bool needRecordSupport = false;
-        for (const ModelSchema &s : schemas)
             for (const FieldSchema &f : s.fields)
-                if (f.category == FieldCategory::Map)
-                {
-                    if (f.keyType == "string" || f.keyType == "number")
-                        needUnorderedMap = true;
-                    else
-                        needMap = true;
-                    if (f.keyType != "string")
-                        needRecordSupport = true;
-                }
-
-        std::string includes =
-            "#include <nlohmann/json.hpp>\n"
-            "#include <optional>\n#include <string>\n#include <vector>\n";
-        if (needMap)
-            includes += "#include <map>\n";
-        if (needUnorderedMap)
-            includes += "#include <unordered_map>\n";
-        if (needRecordSupport)
-            includes += "#include \"json/record_support.hpp\"\n";
-
-        return "#pragma once\n" + banner + includes + "\n" +
-               "namespace models\n{\n\n" +
-               body + "\n\n} // namespace models\n";
+                visit(f.type);
+            if (s.cppKind == CppKind::Alias)
+                visit(s.aliasOf);
+        }
+        std::vector<TypeRef> out;
+        for (const std::string &key : order)
+            out.push_back(found.at(key));
+        return out;
     }
 
-} // namespace codegen_cli
+    std::string generateHeader(const std::vector<ModelSchema> &schemas, const std::string &source,
+                               const HeaderContext &context)
+    {
+        const SchemaLookup lookup = combinedLookup(schemas, context.lookup);
+
+        std::string enums;
+        std::string forward;
+        std::string prototypes;
+        std::string aliases;
+        std::string structs;
+        std::string helpers;
+        auto append = [](std::string &to, const std::string &part)
+        { to += (to.empty() ? "" : "\n\n") + part; };
+
+        for (const ModelSchema &s : schemas)
+        {
+            switch (s.cppKind)
+            {
+            case CppKind::EnumClass:
+                append(enums, emitEnum(s) + "\n\n" + emitEnumSerialization(s));
+                break;
+            case CppKind::Alias:
+                aliases += (aliases.empty() ? "" : "\n") + emitAlias(s);
+                break;
+            case CppKind::Struct:
+                forward += IND1 + (s.typeParams.empty() ? "" : templateHead(s, true) + " ") + "struct " + s.name + ";\n";
+                append(prototypes, emitPrototypes(s));
+                append(structs, emitStruct(s, lookup));
+                append(helpers, emitStructHelpers(s));
+                break;
+            }
+        }
+
+        std::string variants;
+        for (const TypeRef &v : variantsInOrder(schemas, lookup))
+            append(variants, emitVariantSerializer(v, lookup));
+
+        std::string out = "#pragma once\n"
+                          "// ===========================================================================\n"
+                          "// AUTO-GENERATED from " +
+                          source +
+                          " - do not edit by hand; regenerate instead.\n"
+                          "//   string -> std::string   number -> double   boolean -> bool   T[] -> std::vector<T>\n"
+                          "//   enum / \"a\" | \"b\" -> enum class   x?: T, T | null -> std::optional<T>\n"
+                          "//   A | B -> std::variant<A, B>   [A, B] -> support::Tuple<A, B>   unknown -> nlohmann::json\n"
+                          "// Every enum/struct comes with nlohmann::json to_json/from_json (TS wire format).\n"
+                          "// ===========================================================================\n"
+                          "#include <map>\n#include <optional>\n#include <stdexcept>\n#include <string>\n#include <tuple>\n"
+                          "#include <unordered_map>\n#include <variant>\n#include <vector>\n\n"
+                          "#include <nlohmann/json.hpp>\n\n"
+                          "#include \"json/json_support.hpp\"\n"
+                          "#include \"support/value_types.hpp\"\n";
+        for (const std::string &inc : context.includes)
+            out += "#include \"" + inc + "\"\n";
+        out += "\nnamespace models\n{\n";
+        std::string body;
+        append(body, enums);
+        if (!forward.empty())
+            append(body, forward.substr(0, forward.size() - 1));
+        append(body, prototypes);
+        append(body, aliases);
+        append(body, structs);
+        out += (body.empty() ? "" : "\n" + body + "\n") + "\n} // namespace models\n";
+        if (!variants.empty())
+            out += "\n" + variants + "\n";
+        if (!helpers.empty())
+            out += "\nnamespace models\n{\n\n" + helpers + "\n\n} // namespace models\n";
+        return out;
+    }
+
+} // namespace ts_codegen
