@@ -11,7 +11,7 @@ MSVC). Configuring downloads GoogleTest and nlohmann/json with `FetchContent`.
 
 | Option | Default | What it does |
 |---|---|---|
-| `RN_BRIDGING_CHECK_VERSIONS` | `0.80.3;0.88.0` | React Native versions to compile every generated `.bridging.hpp` against, with `-Werror`. Each version's headers are downloaded with `npm pack` (any npm registry configuration applies). `""` skips the check; it is also skipped, with a warning, when npm isn't installed. |
+| `RN_BRIDGING_CHECK_VERSIONS` | `0.80.3;0.88.0` | React Native versions to compile every generated `.bridging.hpp` against, with `-Werror`; the same versions also run the `RnModules.Compile_*` tests (generated TurboModule bases against RN's headers and codegen output). Each version's headers are downloaded with `npm pack` (any npm registry configuration applies). `""` skips the check; it is also skipped, with a warning, when npm isn't installed. |
 | `MODELS_SANITIZERS` | empty | A `-fsanitize=` list, such as `address,undefined`, applied to everything: the generator, the generated code and the tests. |
 | `TS_CODEGEN_ONLY` | `OFF` | Build only the generator (`ts_codegen_lib` and `ts-codegen`): no models, no tests, no downloads. Cross builds use it for their host generator. |
 | `TS_CODEGEN_HOST_CLI` | empty | Cross builds only: a `ts-codegen` already built for the host, used instead of building one. |

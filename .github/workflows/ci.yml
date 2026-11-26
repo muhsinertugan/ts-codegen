@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   # Generator + generated code: build, GoogleTest suite, the React Native
-  # bridging compile check (fetches react-native with npm), the tools/rn tests
+  # bridging and TurboModule compile checks (fetch react-native with npm), the tools/rn tests
   # and, on macOS, the Swift parity test.
   build-and-test:
     strategy:
@@ -29,6 +29,11 @@ jobs:
           node-version: 22
       - name: Install tools/rn dependencies (chokidar)
         run: npm ci
+      # React Native and its codegen, installed by the RnModules compile checks
+      - uses: actions/cache@v4
+        with:
+          path: build/_deps/rn-modules-check
+          key: rn-modules-${{ runner.os }}-${{ hashFiles('cpp/tests/CMakeLists.txt') }}
       - name: Configure
         run: cmake -S . -B build
       - name: Build

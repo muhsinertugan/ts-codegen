@@ -1,0 +1,5 @@
+{
+  "name": "RnCheckApp",
+  "codegenConfig": {"name": "AppSpecs", "type": "modules", "jsSrcsDir": "specs"},
+  "tsCodegen": {"swift": {}, "platformModules": {"NativeNotes": "NotesModule"}}
+}
