@@ -64,7 +64,7 @@ Native compile check downloads React Native's headers with `npm pack`.
 npm install                      # tools/rn dependencies (chokidar)
 cmake -S . -B build
 cmake --build build
-ctest --test-dir build           # 80 tests
+ctest --test-dir build           # the whole suite
 (cd ts && npm install && npm run typecheck && npm test)
 ```
 
@@ -142,6 +142,14 @@ rest tuple element that isn't last, unions whose members look the same on the wi
 string enums), object unions without a literal discriminant, recursive
 aliases (`type J = string | J[]`; use an interface or `unknown`), and types
 imported from packages.
+
+**Limit: nesting depth.** The decoders and the generated types recurse, so a
+recursive type (`interface TreeNode { children: TreeNode[] }`) fed very deeply
+nested input can overflow the stack: in tests, a few thousand levels on an 8 MB
+stack and a few hundred on a 512 KB one. Real data (a comment thread, a
+category tree) is a handful of levels deep and is fine. If you pass
+user-controlled JSON of arbitrary depth to a typed module, limit its depth
+before it reaches native code.
 
 ## What the generated C++ does
 
@@ -227,15 +235,18 @@ are in [`tools/rn/README.md`](tools/rn/README.md).
 | `JsonRoundTrip`, `JsonEnums`, `JsonErrors`, `JsonSupport` (`test_json.cpp`) | TS → C++ → TS round trips of the reference models from literal JSON, enum wire values, error cases, `Record` keys |
 | `Features` (`test_features.cpp`) | Every construct in `fixtures/ts-features.ts`, generated and round-tripped through JSON |
 | `Models` (`test_models.cpp`) | Compile-time checks that the reference models have the expected C++ types |
+| `Payloads` (`test_payloads.cpp`) | The shared `cases.json` (valid payloads and 88 bad ones: wrong types, nulls, missing fields, bad tuples, unions, integer brands, record keys) decoded by C++: every bad payload is rejected, every valid one round-trips |
 | `SwiftParity.SharedPayloads` (macOS) | The generated Swift decodes and re-encodes `fixtures/payloads/cases.json` like C++ does |
+| `RnModules.Compile_<version>` | A fixture app's generated TurboModule base and registration file, with a C++ module implementing every method kind, compiled against React Native's real headers and RN's own codegen output (`tools/rn/test/rn-modules-check.js`) |
 | `ToolsRn.GenerateVerifyCheckWatch` | `tools/rn` against a throwaway app: generation, `--verify`, `--check`, `--watch` (also `npm test`) |
 
-The build also compiles every generated bridging header against React Native
-0.80.3 and 0.88.0 with `-Werror` (`-DRN_BRIDGING_CHECK_VERSIONS=...` to change
-the list).
+The build also compiles every generated bridging header, and the generated
+TurboModule bases, against React Native 0.80.3 and 0.88.0 with `-Werror`
+(`-DRN_BRIDGING_CHECK_VERSIONS=...` to change the list; the module check
+installs React Native and its codegen with npm, once per version).
 
 The same payloads are decoded by the Kotlin output in a React Native app's JVM
-tests; that needs React Native's Android library, so it lives outside this
+tests, with the same expected errors; that needs React Native's Android library, so it lives outside this
 repository.
 
 `.github/workflows/ci.yml` runs on pushes to `main` and on pull requests:
@@ -263,3 +274,32 @@ Native 0.80.3 test app on an iPhone 17 simulator and an arm64 Android emulator:
 
 JSI is 3–13× faster. The gap is largest for small payloads, where JSON's fixed
 cost dominates, and about 3× at 1,000 products.
+
+### Kotlin and Swift modules
+
+The generated Kotlin and Swift adapters replace hand-written `ReadableMap` and
+`NSDictionary` code, so the comparison is with a plain module that echoes the
+same payload without typed models. The typed path pays for validating every
+field and building real structs, so it is slower than the untyped one; the
+question is by how much.
+
+Swift, iPhone 17 simulator, release build, echo of a game list (microseconds
+per call):
+
+| games | typed | plain RN module |
+|---:|---:|---:|
+| 1 | 12.0 | ~10 |
+| 100 | 720 | ~590 |
+| 1000 | 7285 | ~5800 |
+
+The typed Swift module is about 1.25× the plain one. Reading `NSDictionary`
+directly and caching the wire keys as `NSString` constants took it from about
+2.1×.
+
+Kotlin, Galaxy A32 (a low-end device), release build, five alternating runs:
+the typed module is about 1.3–1.5× the plain `ReadableMap` module. The
+optimisations so far (lazy error paths, read-only views over `ReadableMap`) are
+within run-to-run noise on this device; the remaining cost needs profiling.
+
+These are one-off measurements from the commit messages (`82dcf76`,
+`dc0ea09`), not a benchmark that runs in this repository.
